@@ -66,6 +66,10 @@ def _style_url(entry_id: str) -> str:
     return f"/api/eink_dashboard/{entry_id}/style"
 
 
+def _import_url(entry_id: str) -> str:
+    return f"/api/eink_dashboard/{entry_id}/import"
+
+
 async def _setup_entry(
     hass: HomeAssistant,
     *,
@@ -905,5 +909,72 @@ class TestEinkStyleView:
 
         client = await hass_client_no_auth()
         resp = await client.post(_style_url(entry.entry_id), json={})
+
+        assert resp.status == 401
+
+
+class TestEinkImportView:
+    async def test_import_replaces_widgets_and_style(
+        self, hass: HomeAssistant, hass_client: ClientSessionGenerator
+    ) -> None:
+        # Widgets are stored, the style lands in the options, and the
+        # image is re-rendered once.
+        entry = await _setup_entry(hass)
+        entity = entry.runtime_data.entity
+        entity.async_request_refresh = AsyncMock()
+        store = entry.runtime_data.store
+        store.async_save = AsyncMock()
+        text = (
+            "widgets:\n  - type: separator\n    y: 40\n"
+            "style:\n  theme_preset: soft\n"
+        )
+
+        client = await hass_client()
+        resp = await client.post(
+            _import_url(entry.entry_id), json={"yaml": text}
+        )
+
+        assert resp.status == 200
+        body = await resp.json()
+        assert body["widgets"] == [{"type": "separator", "y": 40}]
+        assert body["style"]["theme_preset"] == "soft"
+        assert entry.options["theme_preset"] == "soft"
+        store.async_save.assert_called_once_with(
+            [{"type": "separator", "y": 40}]
+        )
+        entity.async_request_refresh.assert_called_once()
+
+    async def test_invalid_yaml_changes_nothing(
+        self, hass: HomeAssistant, hass_client: ClientSessionGenerator
+    ) -> None:
+        # A bad style keeps the widgets from being stored too.
+        entry = await _setup_entry(hass)
+        store = entry.runtime_data.store
+        store.async_save = AsyncMock()
+        before = dict(entry.options)
+        text = "widgets:\n  - type: separator\nstyle:\n  theme_preset: neon\n"
+
+        client = await hass_client()
+        resp = await client.post(
+            _import_url(entry.entry_id), json={"yaml": text}
+        )
+
+        assert resp.status == 400
+        assert "neon" in await resp.text()
+        store.async_save.assert_not_called()
+        assert dict(entry.options) == before
+
+    async def test_import_requires_auth(
+        self,
+        hass: HomeAssistant,
+        hass_client_no_auth: ClientSessionGenerator,
+    ) -> None:
+        # Imports require authentication.
+        entry = await _setup_entry(hass)
+
+        client = await hass_client_no_auth()
+        resp = await client.post(
+            _import_url(entry.entry_id), json={"yaml": ""}
+        )
 
         assert resp.status == 401

@@ -603,6 +603,7 @@ class EinkDashboardCard extends HTMLElement {
           },
           applyTemplate: (tpl) => this._applyTemplate(tpl),
           useThemeForAll: () => this._useThemeForAll(),
+          importYaml: (text) => this._importYaml(text),
           previewTheme: (theme) => {
             this._themePreview = theme;
             void this._fetchWidgetSvgs();
@@ -661,6 +662,30 @@ class EinkDashboardCard extends HTMLElement {
     this._editor?.setWidgets(this._layout.widgets);
     this._renderGridOverlay();
     void this._fetchWidgetSvgs();
+  }
+
+  /**
+   * Import a layout exported as YAML: the server validates and
+   * stores it, then the canvas, editor and studio show the result.
+   *
+   * @param text - YAML with ``widgets`` and/or ``style``.
+   * @returns The stored style.
+   */
+  private async _importYaml(text: string): Promise<DisplayStyle> {
+    const resp = await this._hass!.callApi<{ widgets: Widget[]; style: DisplayStyle }>(
+      "POST",
+      `eink_dashboard/${this._resolvedEntryId}/import`,
+      { yaml: text },
+    );
+    if (!this._layout) return resp.style;
+    this._layout.widgets = resp.widgets;
+    this._layout.display.style = resp.style;
+    this._gridPreview = null;
+    this._themePreview = null;
+    this._editor?.setWidgets(this._layout.widgets);
+    this._renderGridOverlay();
+    void this._fetchWidgetSvgs();
+    return resp.style;
   }
 
   /**

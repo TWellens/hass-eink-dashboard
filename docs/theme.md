@@ -53,5 +53,9 @@ In the dashboard card, click **Edit Widgets** and then **Design**:
   grid to match. Separators and widgets beyond the last slot keep
   their place. Nothing is stored until you save the widgets in the
   editor.
-- **Export** – shows the widgets and style as YAML to copy, e.g. for a
-  backup or to share a layout.
+- **Export / import** – *Show layout as YAML* shows the widgets and
+  style to copy, e.g. for a backup or to share a layout. *Import YAML*
+  takes such a text (with `widgets:`, `style:` or both), validates it
+  and, after a second click to confirm, replaces the widgets and/or
+  design and saves them. Nothing is changed when the YAML is invalid.
+  Quote dates and times in the YAML.

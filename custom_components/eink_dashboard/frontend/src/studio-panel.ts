@@ -39,6 +39,11 @@ export interface StudioCallbacks {
   applyTemplate(template: LayoutTemplate): void;
   /** Return the current layout as YAML. */
   exportYaml(): string;
+  /**
+   * Replace widgets and/or style from YAML; resolves with the stored
+   * style, rejects with the reason.
+   */
+  importYaml(text: string): Promise<DisplayStyle>;
 }
 
 /** Select options of one theme field: [value, label]. */
@@ -114,6 +119,20 @@ export const STUDIO_CSS = `
  */
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/**
+ * Readable message from a failed API call.
+ *
+ * @param err - Rejection value (Error, HA API error or string).
+ * @returns Message text.
+ */
+function errorText(err: unknown): string {
+  if (typeof err === "string") return err;
+  const e = err as { body?: { message?: string } | string; message?: string };
+  if (typeof e?.body === "string" && e.body) return e.body;
+  if (e?.body && typeof e.body === "object" && e.body.message) return e.body.message;
+  return e?.message || String(err);
 }
 
 /** The design studio panel. */
@@ -245,10 +264,13 @@ export class StudioPanel {
       <div class="row">${tplHtml}</div>
       <p class="hint">Places your widgets in list order into the template's
         cells. Review the result, then save the widgets.</p>
-      <h4>Export</h4>
+      <h4>Export / import</h4>
       <div class="row"><button data-action="yaml">Show layout as YAML</button>
-        <button data-action="copy" style="display:none">Copy</button></div>
-      <textarea readonly style="display:none"></textarea>
+        <button data-action="copy" style="display:none">Copy</button>
+        <button data-action="import">Import YAML</button>
+        <span class="status import-status"></span></div>
+      <textarea style="display:none" spellcheck="false"
+        placeholder="Paste a layout (widgets: and/or style:) here"></textarea>
     `;
     this.el.querySelector("[data-action=save]")!
       .addEventListener("click", () => void this._save());
@@ -283,6 +305,48 @@ export class StudioPanel {
       area.value = this.cb.exportYaml();
       area.style.display = "block";
       copy.style.display = "";
+    });
+    const importBtn = this.el.querySelector<HTMLButtonElement>("[data-action=import]")!;
+    const importStatus = this.el.querySelector<HTMLElement>(".import-status")!;
+    let armed = false;
+    const setImportStatus = (text: string, error = false): void => {
+      importStatus.textContent = text;
+      importStatus.classList.toggle("error", error);
+    };
+    area.addEventListener("input", () => {
+      armed = false;
+      importBtn.textContent = "Import YAML";
+    });
+    importBtn.addEventListener("click", () => {
+      if (area.style.display === "none" || !area.value.trim()) {
+        area.style.display = "block";
+        area.value = "";
+        area.focus();
+        setImportStatus("Paste the YAML, then click Import YAML again.");
+        return;
+      }
+      if (!armed) {
+        armed = true;
+        importBtn.textContent = "Replace layout";
+        setImportStatus("This replaces the widgets and design in the YAML. Click again to confirm.");
+        return;
+      }
+      armed = false;
+      importBtn.textContent = "Import YAML";
+      importBtn.disabled = true;
+      setImportStatus("Importing…");
+      this.cb.importYaml(area.value).then(
+        (style) => {
+          this._style = style;
+          this._render();
+          const out = this.el.querySelector<HTMLElement>(".import-status");
+          if (out) out.textContent = "Imported. Widgets and design are saved.";
+        },
+        (err) => {
+          importBtn.disabled = false;
+          setImportStatus(`Import failed: ${errorText(err)}`, true);
+        },
+      );
     });
     copy.addEventListener("click", () => {
       area.select();
