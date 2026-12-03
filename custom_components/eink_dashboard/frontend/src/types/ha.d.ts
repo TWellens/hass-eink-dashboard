@@ -159,6 +159,8 @@ export interface DisplayStyle {
   theme_contrast: string;
   /** Editor layout grid. */
   layout_grid: LayoutGrid;
+  /** Primary font family (resolved; sent back to change it). */
+  font_family?: string;
 }
 
 /** Static device metadata returned by the `eink_dashboard/layout` WebSocket command. */

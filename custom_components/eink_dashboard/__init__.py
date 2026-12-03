@@ -952,6 +952,8 @@ def _apply_style_preview(
         )
         return False
     config["theme"] = resolve_theme({**entry.options, **update})
+    if "font_family" in update:
+        config["font_family"] = update["font_family"]
     return True
 
 

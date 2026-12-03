@@ -267,6 +267,22 @@ class TestStyleOptions:
         assert update["layout_grid"]["gap"] == 8
         assert update["layout_grid"]["enabled"] is True
 
+    def test_validate_accepts_font_family(self) -> None:
+        # Selectable families pass; the style reports the resolved one.
+        from custom_components.eink_dashboard.theme import (
+            style_from_options,
+            validate_style,
+        )
+
+        assert validate_style({"font_family": "Nunito"}) == {
+            "font_family": "Nunito"
+        }
+        assert style_from_options({})["font_family"] == "Roboto"
+        assert (
+            style_from_options({"font_family": "Space Grotesk"})["font_family"]
+            == "Space Grotesk"
+        )
+
     @pytest.mark.parametrize(
         "body",
         [
@@ -276,7 +292,8 @@ class TestStyleOptions:
             {"layout_grid": {"columns": 0}},
             {"layout_grid": {"columns": True}},
             {"layout_grid": {"depth": 3}},
-            {"font_family": "Roboto"},
+            {"font_family": "Comic Sans"},
+            {"font_family": "Inter"},
         ],
     )
     def test_validate_rejects_invalid(self, body: object) -> None:

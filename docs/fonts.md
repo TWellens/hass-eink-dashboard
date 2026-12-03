@@ -12,6 +12,21 @@ Choose **TRMNL** or **Roboto** in **Configure → Display settings →
 Font family**. Text widths are measured using the selected primary font
 so layout matches the rendered output.
 
+Three more families are bundled and selectable the same way, or under
+**Font** in the card's design panel (Edit Widgets → Design):
+
+| Family | Look | Weights |
+|---|---|---|
+| Nunito | rounded, friendly | regular, medium, bold |
+| Space Grotesk | geometric | regular, medium, bold |
+| Silkscreen | blocky pixel style, all caps | regular, bold |
+
+Characters one of these families lacks (Nunito and Silkscreen have no
+arrows, for example) are drawn in Roboto. All three are licensed under
+the SIL Open Font License (`fonts/<family>/OFL.txt`); the static
+weights were instanced from the variable fonts in the google/fonts
+repository.
+
 The default depends on the display. Low-resolution panels, where small
 text is only a few pixels tall, default to TRMNL; all other displays
 default to Roboto:

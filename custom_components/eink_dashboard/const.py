@@ -56,6 +56,12 @@ class FontFamily(StrEnum):
     ROBOTO = "Roboto"
     """Outline font with Regular, Medium and Bold weights, for
     high-resolution panels."""
+    NUNITO = "Nunito"
+    """Rounded outline font (Regular, Medium, Bold)."""
+    SPACE_GROTESK = "Space Grotesk"
+    """Geometric outline font (Regular, Medium, Bold)."""
+    SILKSCREEN = "Silkscreen"
+    """Blocky pixel-style display font (Regular, Bold)."""
     INTER = "Inter"
     """Outline font with Regular, Medium and Bold weights, used as
     the TRMNL large-text fallback (see ``large_text_fallback()`` in
@@ -100,6 +106,15 @@ DEFAULT_BLACK_TEXT = False
 # Render dividers, separators and left card bars in solid black.
 DEFAULT_BLACK_DIVIDERS = False
 # Font for high-resolution displays and the renderer's fallback.
+SELECTABLE_FONT_FAMILIES: tuple[FontFamily, ...] = (
+    FontFamily.TRMNL,
+    FontFamily.ROBOTO,
+    FontFamily.NUNITO,
+    FontFamily.SPACE_GROTESK,
+    FontFamily.SILKSCREEN,
+)
+"""Families offered as the primary font (Inter is internal only)."""
+
 DEFAULT_FONT_FAMILY = FontFamily.ROBOTO
 # Pixel font for low-resolution displays, where small anti-aliased text
 # breaks up into gray fringes.

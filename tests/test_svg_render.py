@@ -125,6 +125,9 @@ def test_svg_to_png_default_skips_system_fonts(monkeypatch):
         str(_FONTS_DIR / "TRMNL"),
         str(_FONTS_DIR / "Roboto"),
         str(_FONTS_DIR / "Inter"),
+        str(_FONTS_DIR / "Nunito"),
+        str(_FONTS_DIR / "SpaceGrotesk"),
+        str(_FONTS_DIR / "Silkscreen"),
     ]
 
 

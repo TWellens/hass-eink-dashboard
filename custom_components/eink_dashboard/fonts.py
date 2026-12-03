@@ -23,6 +23,20 @@ from pathlib import Path
 from .const import DEFAULT_FONT_FAMILY, FontFamily
 
 _FONT_SIZES = (12, 16, 21)
+# Bundled outline families: directory / file stem under fonts/, and
+# whether a Medium face exists (without one, weight 500 resolves to
+# Regular in resvg and browsers, so measurements use Regular too).
+_OUTLINE_FACES: dict[FontFamily, tuple[str, bool]] = {
+    FontFamily.ROBOTO: ("Roboto", True),
+    FontFamily.INTER: ("Inter", True),
+    FontFamily.NUNITO: ("Nunito", True),
+    FontFamily.SPACE_GROTESK: ("SpaceGrotesk", True),
+    FontFamily.SILKSCREEN: ("Silkscreen", False),
+}
+OUTLINE_FONT_DIRS: tuple[str, ...] = tuple(
+    stem for stem, _ in _OUTLINE_FACES.values()
+)
+"""Sub-directories of ``fonts/`` holding the outline families."""
 _FONT_ROOT = Path(__file__).parent / "fonts"
 _CURRENT_FONT_FAMILY: ContextVar[FontFamily] = ContextVar(
     "eink_dashboard_font_family", default=DEFAULT_FONT_FAMILY
@@ -235,8 +249,12 @@ def font_family(size: float, selected: str | None = None) -> str:
         return trmnl
     if large_text_fallback(size):
         return f"{FontFamily.INTER}, {trmnl}"
-    if coerce_font_family(selected) == FontFamily.ROBOTO:
+    family = coerce_font_family(selected)
+    if family == FontFamily.ROBOTO:
         return f"{FontFamily.ROBOTO}, {trmnl}"
+    if family in _OUTLINE_FACES:
+        # Roboto backs up glyphs the chosen family lacks.
+        return f"'{family}', {FontFamily.ROBOTO}, {trmnl}"
     return f"{trmnl}, {FontFamily.ROBOTO}"
 
 
@@ -291,12 +309,16 @@ def font_path(
         if family is None
         else coerce_font_family(family)
     )
-    if family == FontFamily.ROBOTO:
-        weight = "Bold" if bold else "Medium" if medium else "Regular"
-        return _FONT_ROOT / "Roboto" / f"Roboto-{weight}.ttf"
-    if family == FontFamily.INTER:
-        weight = "Bold" if bold else "Medium" if medium else "Regular"
-        return _FONT_ROOT / "Inter" / f"Inter-{weight}.ttf"
+    if family in _OUTLINE_FACES:
+        stem, has_medium = _OUTLINE_FACES[family]
+        weight = (
+            "Bold"
+            if bold
+            else "Medium"
+            if medium and has_medium
+            else "Regular"
+        )
+        return _FONT_ROOT / stem / f"{stem}-{weight}.ttf"
     weight = "Bold" if bold else "Regular"
     optical_size = _optical_size(size)
     return _FONT_ROOT / "TRMNL" / f"TRMNL{optical_size}-{weight}.ttf"

@@ -70,8 +70,8 @@ from .const import (
     DEVICE_PRESETS,
     DOMAIN,
     PIXEL_FONT_LIMIT_OPTIONS,
+    SELECTABLE_FONT_FAMILIES,
     DateFormat,
-    FontFamily,
     NumberFormat,
     TimeFormat,
     WebhookTarget,
@@ -403,10 +403,7 @@ def _build_display_settings_schema(
                     # INTER is excluded: it is only used internally
                     # as the TRMNL large-text fallback, not a
                     # user-selectable primary family.
-                    options=[
-                        FontFamily.TRMNL.value,
-                        FontFamily.ROBOTO.value,
-                    ],
+                    options=[f.value for f in SELECTABLE_FONT_FAMILIES],
                     mode=SelectSelectorMode.DROPDOWN,
                 )
             ),

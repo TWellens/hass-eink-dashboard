@@ -171,7 +171,7 @@
         "data_description": {
           "optimize": "Apply autocontrast and quantization for e-ink displays",
           "display_levels": "Number of shades or colors the display can reproduce (fewer = higher contrast, more banding)",
-          "font_family": "Primary font used for dashboard text. The default depends on the device: TRMNL for low-resolution panels such as the TRMNL OG, Roboto for higher-resolution displays. The other bundled font remains available as a glyph fallback.",
+          "font_family": "Primary font used for dashboard text. The default depends on the device: TRMNL for low-resolution panels such as the TRMNL OG, Roboto for higher-resolution displays. Nunito (rounded), Space Grotesk (geometric) and Silkscreen (pixel style) are also bundled; characters a font lacks are taken from Roboto or TRMNL.",
           "pixel_fonts": "Render the TRMNL font only at its native pixel sizes (12, 16, 21 px or whole multiples) without anti-aliasing, so text stays sharp on black-and-white displays. Font sizes may shift by a pixel or two. Has no effect with Roboto.",
           "pixel_font_limit": "The TRMNL pixel font looks blocky when scaled up, so text larger than this renders in Inter instead. Automatic picks the limit from the display's pixel density (2x on 800 x 480 panels). Has no effect with Roboto.",
           "black_text": "Render all text in black instead of gray, so labels stay crisp instead of being dithered into dot patterns on displays with few gray levels. White text on dark backgrounds is kept.",

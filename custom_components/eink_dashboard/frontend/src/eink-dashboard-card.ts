@@ -65,6 +65,20 @@ export const FONT_STYLE_ID = "eink-dashboard-fonts";
 /** Native optical sizes of the bundled TRMNL pixel font. */
 const TRMNL_SIZES = [12, 16, 21] as const;
 
+const REGULAR_MEDIUM_BOLD = [
+  ["Regular", 400], ["Medium", 500], ["Bold", 700],
+] as const;
+
+/** Bundled outline families: CSS name, directory/file stem, faces. */
+const OUTLINE_FONT_FACES: readonly [
+  string, string, readonly (readonly [string, number])[],
+][] = [
+  ["Inter", "Inter", REGULAR_MEDIUM_BOLD],
+  ["Nunito", "Nunito", REGULAR_MEDIUM_BOLD],
+  ["Space Grotesk", "SpaceGrotesk", REGULAR_MEDIUM_BOLD],
+  ["Silkscreen", "Silkscreen", [["Regular", 400], ["Bold", 700]]],
+];
+
 /**
  * Build the `@font-face` rules for the bundled TRMNL font.
  *
@@ -94,21 +108,20 @@ export function buildFontFaceCss(version: string): string {
       );
     }
   }
-  // Inter is the TRMNL large-text fallback (see fonts.py), so
-  // server-rendered SVGs reference it directly instead of relying on
-  // the host OS to have it installed like the Roboto primary family.
-  for (const [style, weight] of [
-    ["Regular", 400],
-    ["Medium", 500],
-    ["Bold", 700],
-  ] as const) {
-    const url = `/eink_dashboard/fonts/Inter/Inter-${style}.ttf`;
-    faces.push(
-      `@font-face { font-family: "Inter"; ` +
-        `src: url("${url}${query}") format("truetype"); ` +
-        `font-weight: ${weight}; font-style: normal; ` +
-        `font-display: block; }`,
-    );
+  // Inter is the TRMNL large-text fallback (see fonts.py) and the
+  // other families are selectable primary fonts; none of them is a
+  // system font, so server-rendered SVGs need these faces, unlike
+  // Roboto, which Home Assistant's own frontend already loads.
+  for (const [family, dir, styles] of OUTLINE_FONT_FACES) {
+    for (const [style, weight] of styles) {
+      const url = `/eink_dashboard/fonts/${dir}/${dir}-${style}.ttf`;
+      faces.push(
+        `@font-face { font-family: "${family}"; ` +
+          `src: url("${url}${query}") format("truetype"); ` +
+          `font-weight: ${weight}; font-style: normal; ` +
+          `font-display: block; }`,
+      );
+    }
   }
   return faces.join("\n");
 }

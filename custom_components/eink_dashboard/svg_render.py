@@ -58,6 +58,7 @@ from .const import (
     color_to_hex,
 )
 from .fonts import (
+    OUTLINE_FONT_DIRS,
     current_font_family,
     font_family,
     font_family_context,
@@ -100,6 +101,11 @@ _STYLE_PAINT_RE = re.compile(
 )
 
 _FONTS_DIR = Path(__file__).parent / "fonts"
+# A font-family stack led by one of the added families (quoted, and
+# HTML-escaped by Jinja's autoescape).
+_ADDED_FAMILY_STACK = re.compile(
+    r"font-family=\"(?:'|&#39;)[^\"]+?(?:'|&#39;), Roboto"
+)
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
 _ICONS_DIR = Path(__file__).parent / "icons" / "svg"
 _ICONS_DIR_RESOLVED = _ICONS_DIR.resolve()
@@ -180,11 +186,17 @@ def _svg_to_png(
     Returns:
         PNG image as raw bytes.
     """
-    font_dirs = [
-        str(_FONTS_DIR / "TRMNL"),
-        str(_FONTS_DIR / "Roboto"),
-        str(_FONTS_DIR / "Inter"),
-    ]
+    outline_dirs = [str(_FONTS_DIR / d) for d in OUTLINE_FONT_DIRS]
+    trmnl_dir = str(_FONTS_DIR / "TRMNL")
+    # resvg takes glyphs the primary family lacks from the first loaded
+    # font that has them, not from the rest of the font-family stack.
+    # The added families (stack "'<family>', Roboto, TRMNL<n>") should
+    # fall back to Roboto, so the outline fonts load first for them;
+    # TRMNL and Roboto keep their established order.
+    if _ADDED_FAMILY_STACK.search(svg):
+        font_dirs = [*outline_dirs, trmnl_dir]
+    else:
+        font_dirs = [trmnl_dir, *outline_dirs]
     if extra_font_dirs:
         font_dirs.extend(extra_font_dirs)
     return bytes(

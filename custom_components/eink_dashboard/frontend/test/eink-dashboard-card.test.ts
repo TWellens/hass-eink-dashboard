@@ -48,7 +48,7 @@ describe("buildFontFaceCss", () => {
     // Each optical size needs a 400 and a 700 face so widget SVGs
     // referencing TRMNL12/16/21 render with the bundled font.
     const css = buildFontFaceCss("1.0");
-    expect(css.match(/@font-face/g)).toHaveLength(9);
+    expect(css.match(/@font-face/g)).toHaveLength(17);
     for (const size of [12, 16, 21]) {
       expect(css).toContain(`font-family: "TRMNL${size}"`);
       expect(css).toContain(
@@ -77,6 +77,21 @@ describe("buildFontFaceCss", () => {
       );
       expect(css).toContain(`font-weight: ${weight}`);
     }
+  });
+
+  it("declares faces for the selectable added families", () => {
+    // Nunito, Space Grotesk and Silkscreen are served by the
+    // integration so the browser preview matches the rendered image.
+    const css = buildFontFaceCss("1.0");
+    expect(css).toContain('font-family: "Nunito"');
+    expect(css).toContain('font-family: "Space Grotesk"');
+    expect(css).toContain(
+      "/eink_dashboard/fonts/SpaceGrotesk/SpaceGrotesk-Medium.ttf?v=1.0",
+    );
+    expect(css).toContain(
+      "/eink_dashboard/fonts/Silkscreen/Silkscreen-Bold.ttf?v=1.0",
+    );
+    expect(css).not.toContain("Silkscreen-Medium");
   });
 
   it("omits the cache buster when no version is known", () => {

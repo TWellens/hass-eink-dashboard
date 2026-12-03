@@ -33,6 +33,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, TypedDict
 
+from .const import SELECTABLE_FONT_FAMILIES, resolve_font_family
+
 
 class Theme(TypedDict):
     """Resolved design tokens of a display theme."""
@@ -305,7 +307,7 @@ def style_from_options(options: Mapping[str, Any]) -> dict[str, Any]:
 
     Returns:
         ``theme_preset``, the token override keys (``"preset"``
-        when unset) and ``layout_grid``.
+        when unset), ``layout_grid`` and the resolved ``font_family``.
     """
     style: dict[str, Any] = {
         "theme_preset": str(options.get("theme_preset", DEFAULT_THEME_PRESET)),
@@ -313,6 +315,7 @@ def style_from_options(options: Mapping[str, Any]) -> dict[str, Any]:
     for key in THEME_OPTION_KEYS:
         style[key] = str(options.get(key, PRESET))
     style["layout_grid"] = resolve_grid(options)
+    style["font_family"] = str(resolve_font_family(options))
     return style
 
 
@@ -321,7 +324,8 @@ def validate_style(body: object) -> dict[str, Any]:
 
     Args:
         body: Decoded JSON; a mapping with any of ``theme_preset``,
-            the token override keys and ``layout_grid``.
+            the token override keys, ``layout_grid`` and
+            ``font_family``.
 
     Returns:
         The option values to merge into the config entry options.
@@ -337,6 +341,10 @@ def validate_style(body: object) -> dict[str, Any]:
         if key == "theme_preset":
             if value not in THEME_PRESETS:
                 raise ValueError(f"Invalid theme preset: {value}")
+            update[key] = value
+        elif key == "font_family":
+            if value not in {str(f) for f in SELECTABLE_FONT_FAMILIES}:
+                raise ValueError(f"Invalid font family: {value}")
             update[key] = value
         elif key in _TOKEN_CHOICES:
             if value != PRESET and value not in _TOKEN_CHOICES[key]:

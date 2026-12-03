@@ -52,6 +52,9 @@ type Options = [string, string][];
 const PRESET: [string, string] = ["preset", "From preset"];
 
 const THEME_FIELDS: [keyof DisplayStyle, string, Options][] = [
+  ["font_family", "Font", [
+    "Roboto", "Nunito", "Space Grotesk", "Silkscreen", "TRMNL",
+  ].map((f): [string, string] => [f, f])],
   ["theme_preset", "Theme", [
     ["classic", "Classic"], ["minimal", "Minimal"], ["cards", "Cards"],
     ["contrast", "Contrast"], ["soft", "Soft"],
@@ -167,6 +170,7 @@ export class StudioPanel {
       theme_title_style: "preset",
       theme_contrast: "preset",
       layout_grid: { ...DEFAULT_GRID },
+      font_family: "Roboto",
     };
     this._width = width;
     this._height = height;
