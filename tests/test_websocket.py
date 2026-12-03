@@ -546,6 +546,51 @@ class TestWsRenderWidgets:
         assert result["success"]
         assert result["result"]["svgs"] == ["<svg1/>", "<svg2/>"]
 
+    async def test_style_preview_overrides_theme(
+        self, hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+    ) -> None:
+        # An unsaved theme from the design panel is used for the render.
+        client, entry = await _setup_entry(
+            hass, hass_ws_client, widgets=[{"type": "separator"}]
+        )
+
+        with patch(_RENDER_SVG_TARGET, return_value="<svg/>") as mock_render:
+            await client.send_json(
+                {
+                    "id": 1,
+                    "type": "eink_dashboard/render_widgets",
+                    "entry_id": entry.entry_id,
+                    "style": {"theme_preset": "cards", "theme_radius": "4"},
+                }
+            )
+            result = await client.receive_json()
+
+        assert result["success"]
+        theme = mock_render.call_args.args[1]["theme"]
+        assert theme["card_style"] == "border"
+        assert theme["radius"] == 4
+
+    async def test_invalid_style_preview_sends_error(
+        self, hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+    ) -> None:
+        # An invalid preview theme is rejected without rendering.
+        client, entry = await _setup_entry(hass, hass_ws_client)
+
+        with patch(_RENDER_SVG_TARGET) as mock_render:
+            await client.send_json(
+                {
+                    "id": 1,
+                    "type": "eink_dashboard/render_widgets",
+                    "entry_id": entry.entry_id,
+                    "style": {"theme_preset": "nope"},
+                }
+            )
+            result = await client.receive_json()
+
+        assert not result["success"]
+        assert result["error"]["code"] == websocket_api.ERR_INVALID_FORMAT
+        mock_render.assert_not_called()
+
     async def test_empty_widget_list(
         self, hass: HomeAssistant, hass_ws_client: WebSocketGenerator
     ) -> None:

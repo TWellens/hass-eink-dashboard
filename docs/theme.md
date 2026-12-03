@@ -36,9 +36,13 @@ exactly as before.
 
 In the dashboard card, click **Edit Widgets** and then **Design**:
 
-- **Theme** – the preset and token overrides above. **Save design**
-  stores them in the integration options (same as the options flow) and
-  re-renders the display.
+- **Theme** – the preset and token overrides above. Changing a value
+  previews it on the canvas right away; **Save design** stores it in
+  the integration options (same as the options flow) and re-renders
+  the display. Leaving the editor without saving drops the preview.
+- **Use theme for all widgets** – widgets with their own card style
+  (anything but *None (theme)*) or title style ignore the theme. This
+  button resets those styles; save the widgets to keep the change.
 - **Layout grid** – columns, rows, gap and margin. With *Snap widgets
   to the grid* on, dragged widgets jump to the nearest cell start and
   resized widgets to whole cells; a dashed overlay shows the cells.

@@ -79,7 +79,7 @@ from .data import (
 from .http import EinkLayoutView, EinkPublicImageView, EinkStyleView
 from .store import EinkDashboardStore
 from .svg_render import render_widget_svg
-from .theme import resolve_theme
+from .theme import resolve_theme, validate_style
 from .widgets.week_calendar import week_calendar_entity_ids
 
 _LOGGER = logging.getLogger(__name__)
@@ -916,12 +916,47 @@ async def _fetch_calendar_events(
     )
 
 
+def _apply_style_preview(
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: ConfigEntry,
+    config: dict[str, Any],
+) -> bool:
+    """Apply an unsaved theme from a render message to *config*.
+
+    The card's design panel sends the theme being edited as
+    ``style`` so the preview shows it before it is saved.
+
+    Args:
+        connection: Active WebSocket connection, for error replies.
+        msg: Validated render message; ``style`` is optional.
+        entry: Config entry whose stored options are the base.
+        config: Display config to update in place.
+
+    Returns:
+        ``False`` when ``style`` was invalid and an error was sent.
+    """
+    preview = msg.get("style")
+    if preview is None:
+        return True
+    try:
+        update = validate_style(preview)
+    except ValueError as exc:
+        connection.send_error(
+            msg["id"], websocket_api.ERR_INVALID_FORMAT, str(exc)
+        )
+        return False
+    config["theme"] = resolve_theme({**entry.options, **update})
+    return True
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "eink_dashboard/render_widget",
         vol.Required("entry_id"): str,
         vol.Required("widget_index"): vol.All(int, vol.Range(min=0)),
         vol.Optional("widget"): dict,
+        vol.Optional("style"): dict,
     }
 )
 @websocket_api.async_response
@@ -966,6 +1001,8 @@ async def ws_render_widget(
             return
         widget = widgets[idx]
     config = await _build_display_config(hass, entry)
+    if not _apply_style_preview(connection, msg, entry, config):
+        return
     await _fetch_forecasts(hass, [widget], config["states"])
     await _fetch_history(hass, [widget], config["states"])
     await _fetch_calendar_events(hass, [widget], config["states"])
@@ -996,6 +1033,7 @@ async def ws_render_widget(
         vol.Required("type"): "eink_dashboard/render_widgets",
         vol.Required("entry_id"): str,
         vol.Optional("widgets"): [dict],
+        vol.Optional("style"): dict,
     }
 )
 @websocket_api.async_response
@@ -1033,6 +1071,8 @@ async def ws_render_widgets(
 
     widgets = msg.get("widgets") or list(entry.runtime_data.widgets)
     config = await _build_display_config(hass, entry)
+    if not _apply_style_preview(connection, msg, entry, config):
+        return
     await _fetch_forecasts(hass, widgets, config["states"])
     await _fetch_history(hass, widgets, config["states"])
     await _fetch_calendar_events(hass, widgets, config["states"])

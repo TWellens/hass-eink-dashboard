@@ -28,6 +28,13 @@ export interface StudioCallbacks {
   saveStyle(update: Partial<DisplayStyle>): Promise<DisplayStyle>;
   /** Grid edited (not yet saved); update overlay and snapping. */
   previewGrid(grid: LayoutGrid): void;
+  /** Theme edited (not yet saved); re-render the preview with it. */
+  previewTheme(theme: Partial<DisplayStyle>): void;
+  /**
+   * Drop the widgets' own card and title styles so the theme applies
+   * to all of them; resolves with the number of widgets changed.
+   */
+  useThemeForAll(): number;
   /** Arrange the widgets with a template. */
   applyTemplate(template: LayoutTemplate): void;
   /** Return the current layout as YAML. */
@@ -177,7 +184,7 @@ export class StudioPanel {
    * @param error - Whether it reports a failure.
    */
   private _status(text: string, error = false): void {
-    const el = this.el.querySelector<HTMLElement>(".status");
+    const el = this.el.querySelector<HTMLElement>(".save-status");
     if (!el) return;
     el.textContent = text;
     el.classList.toggle("error", error);
@@ -224,8 +231,15 @@ export class StudioPanel {
         ${grid.enabled ? "checked" : ""}> Snap widgets to the grid</label>
       <div class="grid2">${gridHtml}</div>
       <div class="row">
+        <button data-action="theme-all">Use theme for all widgets</button>
+        <span class="theme-all-status status"></span>
+      </div>
+      <p class="hint">Widgets with their own card or title style keep it
+        and ignore the theme. This resets them to the theme; save the
+        widgets afterwards.</p>
+      <div class="row">
         <button class="primary" data-action="save">Save design</button>
-        <span class="status"></span>
+        <span class="status save-status"></span>
       </div>
       <h4>Layout templates</h4>
       <div class="row">${tplHtml}</div>
@@ -238,6 +252,22 @@ export class StudioPanel {
     `;
     this.el.querySelector("[data-action=save]")!
       .addEventListener("click", () => void this._save());
+    this.el.querySelector("[data-action=theme-all]")!
+      .addEventListener("click", () => {
+        const n = this.cb.useThemeForAll();
+        const out = this.el.querySelector<HTMLElement>(".theme-all-status");
+        if (out) {
+          out.textContent = n
+            ? `${n} widget(s) now follow the theme. Save the widgets to keep it.`
+            : "All widgets already follow the theme.";
+        }
+      });
+    for (const sel of this.el.querySelectorAll<HTMLSelectElement>("[data-theme]")) {
+      sel.addEventListener("change", () => {
+        this.cb.previewTheme(this._readTheme());
+        this._status("Preview only. Save design to apply it to the display.");
+      });
+    }
     for (const input of this.el.querySelectorAll<HTMLInputElement>("[data-grid]")) {
       input.addEventListener("change", () => this.cb.previewGrid(this._readGrid()));
     }

@@ -233,6 +233,8 @@ class EinkDashboardCard extends HTMLElement {
   private _gridOverlay: HTMLDivElement | null = null;
   /** Grid edited in the studio but not saved yet; overrides the stored one. */
   private _gridPreview: LayoutGrid | null = null;
+  /** Theme edited in the studio but not saved yet; sent with renders. */
+  private _themePreview: Partial<DisplayStyle> | null = null;
 
   constructor() {
     super();
@@ -264,6 +266,7 @@ class EinkDashboardCard extends HTMLElement {
       this._editor = null;
       this._studio = null;
       this._gridPreview = null;
+      this._themePreview = null;
       if (this._copyTimeout) { clearTimeout(this._copyTimeout); this._copyTimeout = null; }
       // Reset interaction state on entry change.
       this._dragIndex = -1;
@@ -567,6 +570,10 @@ class EinkDashboardCard extends HTMLElement {
       this._studioBtn.classList.remove("active");
       this._studioContainer.style.display = "none";
       this._gridPreview = null;
+      if (this._themePreview) {
+        this._themePreview = null;
+        void this._fetchWidgetSvgs();
+      }
     }
     this._renderGridOverlay();
   }
@@ -595,6 +602,11 @@ class EinkDashboardCard extends HTMLElement {
             this._renderGridOverlay();
           },
           applyTemplate: (tpl) => this._applyTemplate(tpl),
+          useThemeForAll: () => this._useThemeForAll(),
+          previewTheme: (theme) => {
+            this._themePreview = theme;
+            void this._fetchWidgetSvgs();
+          },
           exportYaml: () => toYaml({
             widgets: this._layout?.widgets ?? [],
             style: this._layout?.display.style ?? {},
@@ -603,7 +615,10 @@ class EinkDashboardCard extends HTMLElement {
         this._studioContainer.appendChild(this._studio.el);
       }
       const { width, height, style } = this._layout.display;
-      this._studio.setStyle(style, width, height);
+      this._studio.setStyle(
+        style && this._themePreview ? { ...style, ...this._themePreview } : style,
+        width, height,
+      );
       if (this._gridPreview) this._studio.setGrid(this._gridPreview);
     }
   }
@@ -622,6 +637,7 @@ class EinkDashboardCard extends HTMLElement {
     );
     if (this._layout) this._layout.display.style = resp.style;
     this._gridPreview = null;
+    this._themePreview = null;
     this._renderGridOverlay();
     void this._fetchWidgetSvgs();
     return resp.style;
@@ -645,6 +661,33 @@ class EinkDashboardCard extends HTMLElement {
     this._editor?.setWidgets(this._layout.widgets);
     this._renderGridOverlay();
     void this._fetchWidgetSvgs();
+  }
+
+  /**
+   * Reset every widget's own card and title style so the display
+   * theme applies to it (unsaved until the editor's save button).
+   *
+   * @returns Number of widgets changed.
+   */
+  private _useThemeForAll(): number {
+    if (!this._layout) return 0;
+    let changed = 0;
+    this._layout.widgets = this._layout.widgets.map((w) => {
+      const own = w as Widget & { card_style?: string; title_style?: string | null };
+      const hasCard = own.card_style !== undefined && own.card_style !== "none";
+      const hasTitle = !!own.title_style;
+      if (!hasCard && !hasTitle) return w;
+      changed++;
+      const copy = { ...own };
+      if (hasCard) copy.card_style = "none";
+      if (hasTitle) delete copy.title_style;
+      return copy as Widget;
+    });
+    if (changed) {
+      this._editor?.setWidgets(this._layout.widgets);
+      void this._fetchWidgetSvgs();
+    }
+    return changed;
   }
 
   /** Draw the grid cells over the canvas while editing with the grid on. */
@@ -901,6 +944,7 @@ class EinkDashboardCard extends HTMLElement {
         type: "eink_dashboard/render_widgets",
         entry_id: this._resolvedEntryId,
         widgets: this._layout.widgets,
+        ...(this._themePreview ? { style: this._themePreview } : {}),
       });
       const result = await this._fetchingSvgs;
       if (gen !== this._fetchGeneration || svg_gen != this._svgGeneration) return;
@@ -1689,6 +1733,7 @@ class EinkDashboardCard extends HTMLElement {
         entry_id: this._resolvedEntryId,
         widget_index: index,
         widget: w,
+        ...(this._themePreview ? { style: this._themePreview } : {}),
       });
       const wrapper = this._wrapperAt(index);
       if (wrapper) {
