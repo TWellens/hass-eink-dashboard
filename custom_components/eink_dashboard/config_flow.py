@@ -80,6 +80,16 @@ from .const import (
     resolve_display,
     resolve_font_family,
 )
+from .theme import (
+    BORDER_OPTIONS,
+    CARD_STYLES,
+    CONTRASTS,
+    DEFAULT_THEME_PRESET,
+    RADIUS_OPTIONS,
+    THEME_PRESETS,
+    TITLE_STYLES,
+)
+from .theme import PRESET as THEME_PRESET_VALUE
 
 _POSITIVE_INT = vol.All(int, vol.Range(min=1))
 
@@ -288,6 +298,55 @@ def _build_advanced_section(
     )
 
 
+def _theme_select(
+    opts: Mapping[str, Any], key: str, options: list[str]
+) -> tuple[vol.Optional, SelectSelector]:
+    """Build one theme override dropdown for the Theme section.
+
+    Args:
+        opts: Option values used as the field default.
+        key: Option key, also the selector's translation key.
+        options: Allowed values; ``"preset"`` is prepended.
+
+    Returns:
+        ``(marker, selector)`` for a voluptuous schema dict.
+    """
+    return (
+        vol.Optional(key, default=str(opts.get(key, THEME_PRESET_VALUE))),
+        SelectSelector(
+            SelectSelectorConfig(
+                options=[THEME_PRESET_VALUE, *options],
+                translation_key=key,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        ),
+    )
+
+
+def _build_theme_section(opts: Mapping[str, Any]) -> Any:
+    """Build the collapsed Theme section of the display settings form.
+
+    Each field overrides one design token of the selected theme
+    preset; ``"preset"`` keeps the preset's value.
+
+    Args:
+        opts: Option values used as field defaults.
+
+    Returns:
+        A voluptuous section with the theme override dropdowns.
+    """
+    fields = dict(
+        [
+            _theme_select(opts, "theme_card_style", list(CARD_STYLES)),
+            _theme_select(opts, "theme_radius", list(RADIUS_OPTIONS)),
+            _theme_select(opts, "theme_border", list(BORDER_OPTIONS)),
+            _theme_select(opts, "theme_title_style", list(TITLE_STYLES)),
+            _theme_select(opts, "theme_contrast", list(CONTRASTS)),
+        ]
+    )
+    return flow_section(vol.Schema(fields), {"collapsed": True})
+
+
 def _advanced_field_names(schema: vol.Schema) -> set[str]:
     """Return the field names inside a display settings Advanced section."""
     for key, value in schema.schema.items():
@@ -365,6 +424,17 @@ def _build_display_settings_schema(
                     mode=SelectSelectorMode.DROPDOWN,
                 )
             ),
+            vol.Optional(
+                "theme_preset",
+                default=str(opts.get("theme_preset", DEFAULT_THEME_PRESET)),
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=list(THEME_PRESETS),
+                    translation_key="theme_preset",
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional("theme_section"): _build_theme_section(opts),
             vol.Optional(
                 "black_text",
                 default=opts.get("black_text", DEFAULT_BLACK_TEXT),
@@ -1425,6 +1495,7 @@ class EinkDashboardOptionsFlow(OptionsFlow):
             validated = schema(user_input)
             validated["display_levels"] = int(validated["display_levels"])
             section = validated.pop("advanced_section", {})
+            section = {**validated.pop("theme_section", {}), **section}
             font_dir = section.get("font_dir", "")
             if font_dir and not await self.hass.async_add_executor_job(
                 os.path.isdir, font_dir

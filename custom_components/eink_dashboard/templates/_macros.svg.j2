@@ -28,11 +28,31 @@
     font_sz   -- font size in pixels
     x         -- horizontal position (default 0)
     weight    -- SVG font-weight; "" (default) omits the attribute
+
+  The theme's title_style (context variable theme_tokens) adds a rule
+  below the title ("underline") or draws it white on a black bar
+  ("bar"); both stay inside the band reserved above the content.
 #}
 {%- macro widget_title(title, font_sz, fill, x=0, weight="") -%}
 {%- if title -%}
+{%- set title_style = theme_tokens.title_style
+      if theme_tokens is defined and theme_tokens else "plain" -%}
+{%- if title_style == "bar" -%}
+{%- set band_h = (font_sz * 1.25) | round | int -%}
+<rect class="eink-title-bar" x="0" y="0"
+  width="{{ w if w is defined else 0 }}" height="{{ band_h }}"
+  rx="{{ (font_sz * 0.25) | round | int }}" fill="{{ hex_black }}"/>
+{%- set x = x + (font_sz * 0.4) | round | int -%}
+{%- set fill = hex_white -%}
+{%- elif title_style == "underline" -%}
+<line class="eink-title-rule" x1="0"
+  y1="{{ (font_sz * 1.2) | round | int + 0.5 }}"
+  x2="{{ w if w is defined else 0 }}"
+  y2="{{ (font_sz * 1.2) | round | int + 0.5 }}"
+  stroke="{{ hex_light_gray }}" stroke-width="1"/>
+{%- endif -%}
 <text
-  x="{{ x }}" y="0"
+  x="{{ x }}" y="{{ ((font_sz * 0.1) | round | int) if title_style == "bar" else 0 }}"
   font-family="{{ font_sz | font_family(font_family_name) }}"
 {%- if weight %}
   font-weight="{{ weight }}"
@@ -65,12 +85,18 @@
     w, h         -- card dimensions
     border_color -- hex fill for "border" style stroke
     bar_color    -- hex fill for "left_bar" style rect
-    card_style   -- "border", "left_bar", or "none"; unrecognised
-                    values are treated as "none" (no decoration)
+    card_style   -- "border", "filled", "shadow", "left_bar", or
+                    "none"; unrecognised values are treated as
+                    "none" (no decoration)
     radius       -- corner radius for "border" style
     border       -- stroke width for "border" style
     bar_width    -- pre-computed bar width for "left_bar" style
                     (Python is the single source of truth)
+
+  The theme (context variable theme_tokens) may override radius and
+  border.  "filled" draws a light gray card without stroke; "shadow"
+  draws a bordered white card over a black block offset to the lower
+  right, both inside the declared bounds.
 #}
 {%- macro card_container(
     x, y, w, h,
@@ -79,7 +105,42 @@
     radius=0, border=2,
     bar_width=0
 ) -%}
-{%- if card_style == "border" -%}
+{%- if theme_tokens is defined and theme_tokens -%}
+{%- if theme_tokens.radius is not none -%}
+{%- set radius = theme_tokens.radius -%}
+{%- endif -%}
+{%- if theme_tokens.border is not none -%}
+{%- set border = theme_tokens.border -%}
+{%- endif -%}
+{%- endif -%}
+{%- if card_style == "filled" -%}
+<rect class="eink-card-fill"
+  x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}"
+  rx="{{ radius }}" ry="{{ radius }}"
+  fill="{{ card_fill if card_fill is defined else "#e6e6e6" }}"/>
+{%- if border -%}
+<rect
+  x="{{ x + border // 2 }}" y="{{ y + border // 2 }}"
+  width="{{ w - border }}" height="{{ h - border }}"
+  rx="{{ radius }}" ry="{{ radius }}"
+  fill="none" stroke="{{ border_color }}" stroke-width="{{ border }}"/>
+{%- endif -%}
+{{ caller() }}
+{%- elif card_style == "shadow" -%}
+{%- set off = theme_tokens.shadow_offset
+      if theme_tokens is defined and theme_tokens else 4 -%}
+<rect class="eink-card-shadow"
+  x="{{ x + off }}" y="{{ y + off }}"
+  width="{{ w - off }}" height="{{ h - off }}"
+  rx="{{ radius }}" ry="{{ radius }}" fill="{{ border_color }}"/>
+<rect
+  x="{{ x + border // 2 }}" y="{{ y + border // 2 }}"
+  width="{{ w - off - border }}" height="{{ h - off - border }}"
+  rx="{{ radius }}" ry="{{ radius }}"
+  fill="{{ hex_white }}" stroke="{{ border_color }}"
+  stroke-width="{{ [border, 1] | max }}"/>
+{{ caller() }}
+{%- elif card_style == "border" -%}
 {# SVG strokes are centred on the path (half inside, half outside).
    Inset the rect by border//2 so the stroke grows fully inward,
    matching PIL's rounded_rectangle which strokes entirely inside

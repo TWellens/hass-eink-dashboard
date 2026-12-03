@@ -422,8 +422,31 @@ function cardStyleSelector(): HaFormSchema {
       select: {
         options: [
           { value: "border", label: "Border" },
+          { value: "filled", label: "Filled" },
+          { value: "shadow", label: "Shadow" },
           { value: "left_bar", label: "Left bar" },
-          { value: "none", label: "None" },
+          { value: "none", label: "None (theme)" },
+        ],
+        mode: "dropdown",
+      },
+    },
+  };
+}
+
+/**
+ * Title decoration dropdown; empty keeps the display theme's style.
+ *
+ * @returns A single ha-form schema entry.
+ */
+function titleStyleSelector(): HaFormSchema {
+  return {
+    name: "title_style",
+    selector: {
+      select: {
+        options: [
+          { value: "plain", label: "Plain" },
+          { value: "underline", label: "Underline" },
+          { value: "bar", label: "Bar" },
         ],
         mode: "dropdown",
       },
@@ -1142,6 +1165,7 @@ export const SCHEMAS: Record<
       icon: "mdi:format-list-bulleted",
       schema: [
         { name: "title", selector: { text: {} } },
+        titleStyleSelector(),
         entitiesListSelector(),
         decimalsSelector(),
       ],
@@ -1413,6 +1437,7 @@ export const SCHEMAS: Record<
       icon: "mdi:trash-can",
       schema: [
         { name: "title", selector: { text: {} } },
+        titleStyleSelector(),
         {
           name: "entity",
           required: true,
@@ -1484,6 +1509,7 @@ export const SCHEMAS: Record<
           selector: { entity: { domain: "calendar", multiple: true } },
         },
         { name: "title", selector: { text: {} } },
+        titleStyleSelector(),
         {
           name: "start_hour",
           default: 8,
@@ -1545,6 +1571,7 @@ export const SCHEMAS: Record<
           selector: { entity: { domain: "weather" } },
         },
         { name: "title", selector: { text: {} } },
+        titleStyleSelector(),
         {
           name: "days",
           default: 7,
@@ -1579,6 +1606,7 @@ export const SCHEMAS: Record<
           selector: { entity: { domain: "calendar" } },
         },
         { name: "title", selector: { text: {} } },
+        titleStyleSelector(),
         {
           name: "max_events",
           default: 5,
@@ -2168,6 +2196,10 @@ export const SCHEMAS: Record<
 };
 
 export const HELPERS: Record<string, string> = {
+  card_style:
+    "None follows the display theme (Settings → Display settings).",
+  title_style:
+    "Leave empty to follow the display theme.",
   weather_entity:
     "Optional: show the daily forecast icon and high per day.",
   group_by_day:
@@ -2217,6 +2249,7 @@ export const LABELS: Record<string, string> = {
   hide_state: "Hide state",
   state_content: "State attribute",
   title: "Title",
+  title_style: "Title style",
   x: "X", y: "Y", w: "Width", h: "Height",
   fill_color: "Fill color",
   border_width: "Border width",

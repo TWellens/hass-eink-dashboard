@@ -79,6 +79,7 @@ from .data import (
 from .http import EinkLayoutView, EinkPublicImageView
 from .store import EinkDashboardStore
 from .svg_render import render_widget_svg
+from .theme import resolve_theme
 from .widgets.week_calendar import week_calendar_entity_ids
 
 _LOGGER = logging.getLogger(__name__)
@@ -327,6 +328,7 @@ def build_display_config(
         "time_format": time_format,
         "time_zone": time_zone,
         "states": states,
+        "theme": resolve_theme(options),
     }
     if for_png:
         config["rotation"] = options.get("rotation", 0)

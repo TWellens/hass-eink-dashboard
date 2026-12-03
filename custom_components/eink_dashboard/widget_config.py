@@ -100,7 +100,10 @@ class WidgetBase(TypedDict, total=False):
     fonts: dict[str, FontSpec]
     """Per-role font overrides; roles are widget-specific."""
     card_style: str
-    """``"border"``, ``"left_bar"`` or ``"none"``."""
+    """``"border"``, ``"filled"``, ``"shadow"``, ``"left_bar"`` or
+    ``"none"``; ``"none"`` takes the display theme's card style."""
+    title_style: str
+    """``"plain"``, ``"underline"`` or ``"bar"``; overrides the theme."""
     visibility: list[Condition]
     """Conditions that must all hold for the widget to render."""
 

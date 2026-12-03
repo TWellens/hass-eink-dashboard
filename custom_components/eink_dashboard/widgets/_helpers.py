@@ -460,8 +460,9 @@ def _card_insets(
 
     Args:
         m: ``WidgetMetrics`` dataclass from ``_compute_metrics``.
-        card_style: One of ``"border"``, ``"left_bar"``, or
-            ``"none"`` (or any other value treated as ``"none"``).
+        card_style: One of ``"border"``, ``"filled"``,
+            ``"shadow"``, ``"left_bar"``, or ``"none"`` (or any
+            other value treated as ``"none"``).
         display_levels: Display grayscale depth; passed to
             ``_left_bar_width`` to widen the bar on 2-level
             displays.
@@ -472,8 +473,11 @@ def _card_insets(
         and the rendered bar width (0 when not ``"left_bar"``).
     """
     from ..render import _left_bar_width
+    from ..theme import FRAMED_CARD_STYLES, SHADOW_OFFSET
 
-    if card_style == "border":
+    if card_style == "shadow":
+        return m.padding, m.padding + SHADOW_OFFSET, 0
+    if card_style in FRAMED_CARD_STYLES:
         return m.padding, m.padding, 0
     if card_style == "left_bar":
         bar_w = _left_bar_width(m, display_levels)

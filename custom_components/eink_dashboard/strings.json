@@ -165,7 +165,8 @@
           "pixel_font_limit": "Large text font",
           "black_text": "Black text",
           "black_dividers": "Black dividers",
-          "use_system_fonts": "Use system fonts"
+          "use_system_fonts": "Use system fonts",
+          "theme_preset": "Theme"
         },
         "data_description": {
           "optimize": "Apply autocontrast and quantization for e-ink displays",
@@ -175,7 +176,8 @@
           "pixel_font_limit": "The TRMNL pixel font looks blocky when scaled up, so text larger than this renders in Inter instead. Automatic picks the limit from the display's pixel density (2x on 800 x 480 panels). Has no effect with Roboto.",
           "black_text": "Render all text in black instead of gray, so labels stay crisp instead of being dithered into dot patterns on displays with few gray levels. White text on dark backgrounds is kept.",
           "black_dividers": "Draw list dividers, separators and left card bars in solid black instead of gray, so thin lines stay solid instead of being dithered into dotted lines on displays with few gray levels.",
-          "use_system_fonts": "Also use fonts already installed on this Home Assistant host as a fallback for characters the bundled font and custom font directory do not cover. Off by default so dashboards render identically across HA OS, Docker, and other machines; enabling it can make text look different depending on what is installed on the host."
+          "use_system_fonts": "Also use fonts already installed on this Home Assistant host as a fallback for characters the bundled font and custom font directory do not cover. Off by default so dashboards render identically across HA OS, Docker, and other machines; enabling it can make text look different depending on what is installed on the host.",
+          "theme_preset": "Design preset applied to all widgets: Classic keeps the original look; Minimal, Cards, Contrast and Soft change card frames, corner radius, title style and contrast. Fine-tune individual tokens in the Theme section. Widgets with their own card style keep it."
         },
         "sections": {
           "advanced_section": {
@@ -193,6 +195,23 @@
               "measured_palette": "Photographically calibrated palette for your specific display model. Auto uses the idealized palette.",
               "exposure": "1.0 = unchanged, higher = brighter (0.0–10.0)",
               "saturation": "1.0 = unchanged, 0.0 = grayscale, higher = more vivid (0.0–10.0)"
+            }
+          },
+          "theme_section": {
+            "name": "Theme tokens",
+            "data": {
+              "theme_card_style": "Card style",
+              "theme_radius": "Corner radius (px)",
+              "theme_border": "Border width (px)",
+              "theme_title_style": "Title style",
+              "theme_contrast": "Contrast"
+            },
+            "data_description": {
+              "theme_card_style": "Frame for widgets that have no card style of their own (or None).",
+              "theme_radius": "Corner radius of card frames.",
+              "theme_border": "Stroke width of card frames.",
+              "theme_title_style": "Decoration of list widget titles: plain, a rule below, or white text on a black bar. A widget's own title style wins.",
+              "theme_contrast": "High renders all text and dividers in black."
             }
           }
         }
@@ -316,6 +335,61 @@
         "language": "Automatic (from language)",
         "12": "12-hour (1:30 PM)",
         "24": "24-hour (13:30)"
+      }
+    },
+    "theme_preset": {
+      "options": {
+        "classic": "Classic",
+        "minimal": "Minimal",
+        "cards": "Cards",
+        "contrast": "Contrast",
+        "soft": "Soft"
+      }
+    },
+    "theme_card_style": {
+      "options": {
+        "preset": "From preset",
+        "none": "None",
+        "border": "Border",
+        "left_bar": "Left bar",
+        "filled": "Filled",
+        "shadow": "Shadow"
+      }
+    },
+    "theme_radius": {
+      "options": {
+        "preset": "From preset",
+        "0": "0",
+        "4": "4",
+        "8": "8",
+        "14": "14",
+        "20": "20",
+        "28": "28"
+      }
+    },
+    "theme_border": {
+      "options": {
+        "preset": "From preset",
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4"
+      }
+    },
+    "theme_title_style": {
+      "options": {
+        "preset": "From preset",
+        "plain": "Plain",
+        "underline": "Underline",
+        "bar": "Bar"
+      }
+    },
+    "theme_contrast": {
+      "options": {
+        "preset": "From preset",
+        "standard": "Standard",
+        "high": "High"
       }
     }
   }

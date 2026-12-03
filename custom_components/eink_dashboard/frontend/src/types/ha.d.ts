@@ -158,7 +158,14 @@ export interface IndexedBounds extends WidgetBounds {
 }
 
 /** Card decoration style for card-style widgets. */
-export type CardStyle = "border" | "left_bar" | "none";
+/**
+ * Card frame style. "none" takes the display theme's card style
+ * (configured in the integration's display settings).
+ */
+export type CardStyle = "border" | "filled" | "shadow" | "left_bar" | "none";
+
+/** Title decoration; overrides the display theme's title style. */
+export type TitleStyle = "plain" | "underline" | "bar";
 
 /** Icon circle rendering mode for card-style widgets. */
 export type IconStyle = "filled" | "outlined" | "none";
@@ -427,6 +434,8 @@ interface WidgetBase {
   fonts?: WidgetFonts;
   /** Foreground color as a grayscale integer (0 = black, 255 = white). */
   color?: number;
+  /** Title decoration of list widgets; empty follows the theme. */
+  title_style?: TitleStyle;
   /**
    * HA conditions that control widget visibility.
    * The widget is hidden when any condition evaluates to false.

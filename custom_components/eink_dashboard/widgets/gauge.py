@@ -31,6 +31,7 @@ from ..const import (
     color_to_hex,
 )
 from ..svg_render import _mdi_svg_filter
+from ..theme import FRAMED_CARD_STYLES
 from ._helpers import (
     _card_insets,
     _color_context,
@@ -293,7 +294,7 @@ def _build_gauge_context(
 
     # Vertical padding inside a border card to keep the arc off the
     # edge.
-    vert_inset = m.padding if card_style == "border" else 0
+    vert_inset = m.padding if card_style in FRAMED_CARD_STYLES else 0
 
     # Gauge arc area: content region minus the name label strip.
     # The gauge always has exactly one name label (top or bottom).

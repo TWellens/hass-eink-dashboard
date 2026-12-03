@@ -66,6 +66,7 @@ from .fonts import (
     pixel_fonts_active,
     pixel_fonts_context,
 )
+from .theme import apply_theme_to_widget, template_theme
 
 _hex_white = color_to_hex(COLOR_WHITE)
 _hex_black = color_to_hex(COLOR_BLACK)
@@ -725,7 +726,11 @@ def render_widget_svg(
             ``"type"`` key with a matching entry in
             ``_SVG_RENDERERS``.
         config: Display config with ``width``, ``height``, and
-            entity ``states``.
+            entity ``states``.  An optional ``theme`` (see
+            ``theme.resolve_theme``) fills in the card style of
+            unstyled widgets, restyles card frames and titles, and
+            with ``contrast: "high"`` forces black text and
+            dividers.
 
     Returns:
         SVG document string ready to pass to ``_svg_to_png()``.
@@ -735,6 +740,11 @@ def render_widget_svg(
             renderer.
     """
     wtype = widget["type"]
+    theme = config.get("theme")
+    themed = apply_theme_to_widget(widget, theme)
+    if themed is not None:
+        widget = themed  # type: ignore[assignment]
+    high_contrast = bool(theme) and theme.get("contrast") == "high"
     requested_family = config.get("font_family", DEFAULT_FONT_FAMILY)
     pixel_fonts = config.get("pixel_fonts", DEFAULT_PIXEL_FONTS)
     # The template is rendered inside these contexts because the
@@ -748,11 +758,12 @@ def render_widget_svg(
         crisp_text = pixel_fonts_active()
         ctx = _SVG_RENDERERS[wtype](widget, config)
         ctx["font_family_name"] = selected_family
+        ctx["theme_tokens"] = template_theme(widget, theme)
         tmpl = _jinja_env.get_template(f"{wtype}.svg.j2")
         svg = tmpl.render(**ctx)
-    if config.get("black_text", DEFAULT_BLACK_TEXT):
+    if high_contrast or config.get("black_text", DEFAULT_BLACK_TEXT):
         svg = _force_black_text(svg)
-    if config.get("black_dividers", DEFAULT_BLACK_DIVIDERS):
+    if high_contrast or config.get("black_dividers", DEFAULT_BLACK_DIVIDERS):
         svg = _force_black_dividers(svg)
     if crisp_text:
         # Snapped pixel-font glyphs already sit on whole pixels, so
