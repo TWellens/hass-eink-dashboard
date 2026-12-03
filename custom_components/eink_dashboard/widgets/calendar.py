@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from ..const import (
@@ -37,7 +37,6 @@ from ._helpers import (
     _color_context,
     _divider_stroke_width,
     _icon_stroke_width,
-    _list_row_height,
     _max_row_height,
     _metrics_context,
     _row_context,
@@ -47,6 +46,9 @@ from ._helpers import (
 
 if TYPE_CHECKING:
     from ..widget_config import CalendarWidget
+
+HEADER_RATIO = 0.6
+"""Height of an agenda day header relative to an event row."""
 
 
 def _build_calendar_context(
@@ -92,6 +94,15 @@ def _build_calendar_context(
             density; also the per-row size when ``h`` is omitted),
             ``hide_icon`` (omit the icon circles; text starts at
             the left padding; default ``False``),
+            ``group_by_day`` (agenda layout: a header such as
+            "Tomorrow, Jun 12" above each day's events, whose
+            value column then shows only the time or "All day";
+            ``max_events`` still counts events only; default
+            ``False``),
+            ``show_free_today`` (agenda layout only: when nothing
+            is scheduled today, add a "Today" header with a "No
+            events" row, also for an empty calendar; default
+            ``False``),
             ``divider_width`` (fixed divider stroke in px; ``0``
             hides dividers; default 1),
             ``card_style`` (``"border"``, ``"left_bar"``,
@@ -107,9 +118,12 @@ def _build_calendar_context(
         remain after capping at ``max_events``.
     """
     from ..render import (
+        _agenda_phrases,
+        _calendar_day_header,
         _compute_metrics,
         _font_weight_svg,
         _format_calendar_label,
+        _format_hm,
         _get_today,
         _is_event_now,
         _parse_calendar_dt,
@@ -130,6 +144,10 @@ def _build_calendar_context(
     font_scale: float = config.get("font_scale", 1.0)
     states = config.get("states", {})
     display_levels = config.get("display_levels", 16)
+    group_by_day = bool(widget.get("group_by_day", False))
+    show_free_today = group_by_day and bool(
+        widget.get("show_free_today", False)
+    )
 
     empty_ctx: dict[str, object] = {
         "w": svg_w,
@@ -148,7 +166,7 @@ def _build_calendar_context(
     attrs = entity_state.get("attributes", {})
     raw_events: list[dict[str, object]] = attrs.get("events", [])
 
-    if not raw_events:
+    if not raw_events and not show_free_today:
         return empty_ctx
 
     # HA's calendar.get_events response is not guaranteed to be
@@ -156,21 +174,43 @@ def _build_calendar_context(
     # grouped separately from one-off events.  Sort by start
     # timestamp string (ISO 8601 sorts lexicographically) so the
     # earliest appointment is always shown first.
-    sorted_events = sorted(
-        raw_events, key=lambda e: str(e.get("start", ""))
-    )
+    sorted_events = sorted(raw_events, key=lambda e: str(e.get("start", "")))
     visible = list(sorted_events[:max_events])
-    if not visible:
+    if not visible and not show_free_today:
         return empty_ctx
 
     today = _get_today()
     now = datetime.now()
 
-    num_rows = len(visible)
+    # Agenda layout: a header per day, then that day's events.  Each
+    # plan entry is a day (header), an event dict, or None (the
+    # "No events" placeholder); headers take HEADER_RATIO of a row.
+    plan: list[date | dict[str, object] | None] = []
+    if group_by_day:
+        days: dict[date, list[dict[str, object]]] = {}
+        for event in visible:
+            day, _ = _parse_calendar_dt(str(event.get("start", "")))
+            days.setdefault(day, []).append(event)
+        if show_free_today and today not in days:
+            plan += [today, None]
+        for day, day_events in days.items():
+            plan.append(day)
+            plan += day_events
+    else:
+        plan = list(visible)
+
+    num_headers = sum(1 for item in plan if isinstance(item, date))
+    num_rows = len(plan) - num_headers
+    row_units = num_rows + HEADER_RATIO * num_headers
     svg_h = _widget_dim(
         widget,
         "h",
-        _auto_row_height(title, num_rows, max_row_h),
+        _auto_row_height(
+            title,
+            num_rows,
+            max_row_h,
+            content_target=round(max_row_h * row_units),
+        ),
     )
     title_font_sz, content_y, content_h = _title_layout(title, svg_h)
     if title:
@@ -190,9 +230,10 @@ def _build_calendar_context(
         content_h = svg_h - content_y
     else:
         title_weight = FontWeight.REGULAR
-    row_h = _list_row_height(content_h, num_rows, max_row_h)
+    row_h = max(1, min(max_row_h, int(content_h / row_units)))
+    header_h = round(row_h * HEADER_RATIO)
     # The card frame wraps the rows only, not any unused space below.
-    content_h = row_h * num_rows
+    content_h = row_h * num_rows + header_h * num_headers
 
     m = _compute_metrics(row_h)
     icon_stroke_w = _icon_stroke_width(m.border, display_levels)
@@ -234,16 +275,42 @@ def _build_calendar_context(
     # Build the calendar icon once; all rows share the same glyph.
     icon_svg = _mdi_svg_filter("calendar", m.icon_inner)
 
+    all_day_phrase, no_events_phrase = _agenda_phrases(language)
+    header_font_sz = secondary_font_sz
     rows: list[dict[str, object]] = []
-    for i, event in enumerate(visible):
+    y = content_y
+    for event in plan:
+        if isinstance(event, date):
+            rows.append(
+                {
+                    "kind": "header",
+                    "y": y,
+                    "text": _calendar_day_header(event, today, language),
+                }
+            )
+            y += header_h
+            continue
+        if event is None:
+            rows.append({"kind": "free", "y": y, "text": no_events_phrase})
+            y += row_h
+            continue
+
         start = str(event.get("start", ""))
         end = str(event.get("end", ""))
         summary = str(event.get("summary", ""))
         all_day = bool(event.get("all_day", False))
 
-        label = _format_calendar_label(
-            start, all_day, today, time_format, language
-        )
+        if group_by_day:
+            _, hm = _parse_calendar_dt(start)
+            label = (
+                all_day_phrase
+                if all_day or hm is None
+                else _format_hm(hm, time_format)
+            )
+        else:
+            label = _format_calendar_label(
+                start, all_day, today, time_format, language
+            )
         is_now = _is_event_now(start, end, now)
         start_date, _ = _parse_calendar_dt(start)
         is_today = start_date == today
@@ -257,19 +324,23 @@ def _build_calendar_context(
         value_fill = color_to_hex(COLOR_BLACK)
 
         rows.append(
-            _row_context(
-                CardRow(
-                    y=content_y + i * row_h,
-                    primary=summary,
-                    value=label,
-                    icon_svg=icon_svg,
-                    icon_outline=use_outline,
-                    icon_fill=icon_fill,
-                    secondary_fill=color_to_hex(COLOR_GRAY),
-                    value_fill=value_fill,
-                )
-            )
+            {
+                "kind": "event",
+                **_row_context(
+                    CardRow(
+                        y=y,
+                        primary=summary,
+                        value=label,
+                        icon_svg=icon_svg,
+                        icon_outline=use_outline,
+                        icon_fill=icon_fill,
+                        secondary_fill=color_to_hex(COLOR_GRAY),
+                        value_fill=value_fill,
+                    )
+                ),
+            }
         )
+        y += row_h
 
     return {
         "w": svg_w,
@@ -300,4 +371,8 @@ def _build_calendar_context(
         "divider_stroke_w": divider_stroke_w,
         "divider_y_off": divider_y_off,
         "hide_icon": hide_icon,
+        "group_by_day": group_by_day,
+        "header_h": header_h,
+        "header_font_sz": header_font_sz,
+        "header_weight": _font_weight_svg(FontWeight.BOLD),
     }

@@ -1058,3 +1058,172 @@ class TestRenderCalendar:
         assert (bbox_scaled[3] - bbox_scaled[1]) > (
             bbox_default[3] - bbox_default[1]
         )
+
+
+_AGENDA_STATES: dict[str, Any] = {
+    "calendar.agenda": {
+        "state": "off",
+        "attributes": {
+            "friendly_name": "Agenda",
+            "events": [
+                {
+                    "start": "2026-06-13T16:00:00",
+                    "end": "2026-06-13T18:00:00",
+                    "summary": "Becki und Alex",
+                    "all_day": False,
+                },
+                {
+                    "start": "2026-06-12",
+                    "end": "2026-06-13",
+                    "summary": "Papiertonne",
+                    "all_day": True,
+                },
+                {
+                    "start": "2026-06-13T09:45:00",
+                    "end": "2026-06-13T11:00:00",
+                    "summary": "Stadtfuehrung",
+                    "all_day": False,
+                },
+            ],
+        },
+    },
+    "calendar.empty": {
+        "state": "off",
+        "attributes": {"friendly_name": "Empty", "events": []},
+    },
+}
+
+
+class TestRenderCalendarAgenda:
+    """Verify the agenda layout (``group_by_day``) of the calendar."""
+
+    _DEFAULTS: ClassVar[dict[str, object]] = {
+        "width": 600,
+        "height": 600,
+        "display_levels": 16,
+        "time_format": "24",
+        "states": _AGENDA_STATES,
+    }
+
+    def _config(self, **overrides: object) -> dict[str, object]:
+        """Build a display config with optional overrides."""
+        return make_config(self._DEFAULTS, **overrides)
+
+    def _widget(self, **overrides: object) -> dict[str, object]:
+        """Build a grouped calendar widget config."""
+        base: dict[str, object] = {
+            "type": "calendar",
+            "entity": "calendar.agenda",
+            "group_by_day": True,
+            "x": 0,
+            "y": 0,
+            "w": 600,
+        }
+        base.update(overrides)
+        return base
+
+    def _svg(self, widget: dict[str, object], **cfg: object) -> str:
+        """Render *widget* to SVG with today patched to ``_TODAY``."""
+        with patch(_PATCH_NOW, wraps=dt.date) as mock_dt:
+            mock_dt.today.return_value = _TODAY
+            return render_widget_svg(widget, self._config(**cfg))
+
+    def test_agenda_day_headers(self) -> None:
+        # One header per day that has events, in chronological order.
+        svg = self._svg(self._widget())
+        assert "Tomorrow, Jun 12" in svg
+        assert "Saturday, Jun 13" in svg
+        assert svg.index("Tomorrow, Jun 12") < svg.index("Saturday, Jun 13")
+        assert svg.count("Saturday, Jun 13") == 1
+
+    def test_agenda_rows_show_time_only(self) -> None:
+        # The day lives in the header, so event values show only the
+        # start time, sorted within the day.
+        svg = self._svg(self._widget())
+        assert ">9:45<" in svg
+        assert ">16:00<" in svg
+        assert "Sat 9:45" not in svg
+        assert svg.index("Stadtfuehrung") < svg.index("Becki und Alex")
+
+    def test_agenda_all_day_label(self) -> None:
+        # All-day events show an "All day" value instead of a time.
+        svg = self._svg(self._widget())
+        assert ">All day<" in svg
+
+    def test_agenda_german(self) -> None:
+        # Headers and the all-day label follow the display language.
+        svg = self._svg(self._widget(), language="de")
+        assert "Morgen, 12. Juni" in svg
+        assert "Samstag, 13. Juni" in svg
+        assert ">Ganztägig<" in svg
+
+    def test_agenda_free_today_row(self) -> None:
+        # show_free_today adds a "Today" header with a placeholder row
+        # when nothing is scheduled today.
+        svg = self._svg(self._widget(show_free_today=True))
+        assert "Today, Jun 11" in svg
+        assert "No events" in svg
+        assert svg.index("Today, Jun 11") < svg.index("Tomorrow, Jun 12")
+
+    def test_agenda_free_today_off_by_default(self) -> None:
+        # Without the option there is no placeholder for today.
+        svg = self._svg(self._widget())
+        assert "Today" not in svg
+        assert "No events" not in svg
+
+    def test_agenda_free_today_with_empty_calendar(self) -> None:
+        # An empty calendar still renders the free-today row instead
+        # of a blank widget.
+        w = self._widget(entity="calendar.empty", show_free_today=True)
+        with patch(_PATCH_NOW, wraps=dt.date) as mock_dt:
+            mock_dt.today.return_value = _TODAY
+            img = render_to_image([w], self._config())
+        assert_has_dark_pixels(img, 0, 0, 600, 600)
+
+    def test_agenda_max_events_counts_events_not_headers(self) -> None:
+        # max_events limits events; headers come on top of them.
+        svg = self._svg(self._widget(max_events=2))
+        assert "Papiertonne" in svg
+        assert "Stadtfuehrung" in svg
+        assert "Becki und Alex" not in svg
+
+    def test_agenda_auto_height_adds_headers(self) -> None:
+        # Auto height grows by the header rows compared with the
+        # ungrouped list of the same events.
+        def height(svg: str) -> int:
+            m = re.search(r'height="(\d+)"', svg)
+            assert m is not None
+            return int(m.group(1))
+
+        grouped = height(self._svg(self._widget()))
+        flat = height(self._svg(self._widget(group_by_day=False)))
+        assert grouped > flat
+
+    def test_ungrouped_unchanged(self) -> None:
+        # Without group_by_day the value keeps the day prefix.
+        svg = self._svg(self._widget(group_by_day=False))
+        assert "Sat 9:45" in svg
+        assert "Saturday, Jun 13" not in svg
+
+    def test_agenda_free_today_ignored_when_ungrouped(self) -> None:
+        # show_free_today only applies to the agenda layout.
+        svg = self._svg(self._widget(group_by_day=False, show_free_today=True))
+        assert "No events" not in svg
+
+    def test_rows_are_stacked(self) -> None:
+        # Every row sits below the previous one, in both layouts; a
+        # missing y advance would draw all events on top of each
+        # other.  Name and value of one row share a baseline, so
+        # count distinct baselines: 2 headers + 3 events, or 3 rows.
+        for grouped, expected in ((True, 5), (False, 3)):
+            svg = self._svg(self._widget(group_by_day=grouped))
+            ys = [
+                float(m.group(1))
+                for m in re.finditer(r'<text\s+x="[^"]+"\s+y="([\d.]+)"', svg)
+            ]
+            rows = [
+                svg.index(s)
+                for s in ("Papiertonne", "Stadtfuehrung", "Becki und Alex")
+            ]
+            assert rows == sorted(rows)
+            assert len(set(ys)) == expected, (grouped, ys)

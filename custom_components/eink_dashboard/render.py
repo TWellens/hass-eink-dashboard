@@ -33,7 +33,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
 from babel import UnknownLocaleError
-from babel.dates import format_date
+from babel.dates import format_date, format_skeleton
 from PIL import Image, ImageFont
 
 from .conditions import check_conditions
@@ -905,12 +905,111 @@ def _format_calendar_label(
     if all_day or hm is None:
         return day_label
 
+    return f"{day_label} {_format_hm(hm, time_format)}"
+
+
+def _format_hm(hm: tuple[int, int], time_format: str = "24") -> str:
+    """Format an ``(hour, minute)`` pair as a clock time.
+
+    Args:
+        hm: Hour (0-23) and minute.
+        time_format: ``"24"`` (e.g. ``"9:45"``) or ``"12"``
+            (e.g. ``"9:45 AM"``).
+
+    Returns:
+        The formatted time string.
+    """
     hour, minute = hm
     if time_format == "12":
         ampm = "AM" if hour < 12 else "PM"
         h12 = hour % 12 or 12
-        return f"{day_label} {h12}:{minute:02d} {ampm}"
-    return f"{day_label} {hour}:{minute:02d}"
+        return f"{h12}:{minute:02d} {ampm}"
+    return f"{hour}:{minute:02d}"
+
+
+# Curated agenda phrases ("All day", "No events") for the calendar's
+# grouped layout; unknown languages fall back to English.
+_AGENDA_PHRASES: dict[str, tuple[str, str]] = {
+    "en": ("All day", "No events"),
+    "de": ("Ganztägig", "Keine Termine"),
+    "fr": ("Toute la journée", "Aucun événement"),
+    "es": ("Todo el día", "Sin eventos"),
+    "it": ("Tutto il giorno", "Nessun evento"),
+    "nl": ("Hele dag", "Geen afspraken"),
+    "pt": ("Dia inteiro", "Sem eventos"),
+    "da": ("Hele dagen", "Ingen aftaler"),
+    "sv": ("Heldag", "Inga händelser"),
+    "nb": ("Hele dagen", "Ingen avtaler"),
+}
+
+
+def _agenda_phrases(language: str) -> tuple[str, str]:
+    """Return the ``(all_day, no_events)`` phrases for a language.
+
+    Args:
+        language: BCP 47 language code; only the primary subtag is
+            used.
+
+    Returns:
+        The curated phrases, or the English ones for languages
+        without a translation.
+    """
+    lang = language.split("-")[0].lower()
+    return _AGENDA_PHRASES.get(lang, _AGENDA_PHRASES["en"])
+
+
+def _calendar_day_header(d: date, today: date, language: str = "en") -> str:
+    """Format the header of one day in the calendar's agenda layout.
+
+    The first part is "Today"/"Tomorrow" for the next two days and
+    the full weekday name otherwise; the second part is the
+    locale's short month-day form.
+
+    Args:
+        d: Day of the events below the header.
+        today: Reference date for the relative labels.
+        language: BCP 47 language code.
+
+    Returns:
+        A label such as ``"Tomorrow, Jun 12"`` or
+        ``"Samstag, 13. Juni"``.
+    """
+    delta = (d - today).days
+    today_phrase, tomorrow_phrase, _ = _relative_day_phrases(language)
+    if delta == 0:
+        day = today_phrase[:1].upper() + today_phrase[1:]
+    elif delta == 1:
+        day = tomorrow_phrase[:1].upper() + tomorrow_phrase[1:]
+    else:
+        day = _babel_format_date(d, "EEEE", language)
+    return f"{day}, {_babel_format_skeleton(d, 'MMMMd', 'MMMd', language)}"
+
+
+def _babel_format_skeleton(
+    d: date, skeleton: str, en_skeleton: str, language: str
+) -> str:
+    """Format *d* with a CLDR skeleton, falling back to English.
+
+    Args:
+        d: Date to format.
+        skeleton: Skeleton for non-English locales (e.g.
+            ``"MMMMd"`` gives ``"13. Juni"`` in German).
+        en_skeleton: Skeleton for English, where the abbreviated
+            month reads more naturally (``"Jun 13"``).
+        language: BCP 47 language code.
+
+    Returns:
+        The formatted date string.
+    """
+    primary = language.split("-")[0].lower()
+    if primary == "en":
+        return format_skeleton(en_skeleton, d, locale="en")
+    for loc in (language.replace("-", "_"), primary):
+        try:
+            return format_skeleton(skeleton, d, locale=loc)
+        except (UnknownLocaleError, ValueError):
+            continue
+    return format_skeleton(en_skeleton, d, locale="en")
 
 
 def _is_event_now(start: str, end: str, now: datetime) -> bool:

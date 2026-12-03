@@ -1541,6 +1541,8 @@ export const SCHEMAS: Record<
             number: { min: 1, max: 30, mode: "box" },
           },
         },
+        { name: "group_by_day", selector: { boolean: {} } },
+        { name: "show_free_today", selector: { boolean: {} } },
       ],
     },
     {
@@ -2114,6 +2116,12 @@ export const SCHEMAS: Record<
 };
 
 export const HELPERS: Record<string, string> = {
+  group_by_day:
+    "Show a header per day (e.g. \"Tomorrow, Jun 12\") with that "
+    + "day's events below; rows then show only the time.",
+  show_free_today:
+    "With grouping on: show \"Today\" with a \"No events\" row "
+    + "when nothing is scheduled today.",
   row_height:
     "Rows never grow taller than this; extra widget height stays "
     + "empty below the list.  Leave empty to use the display's "
@@ -2193,6 +2201,8 @@ export const LABELS: Record<string, string> = {
   hide_fill: "Hide fill",
   max_events: "Max events",
   days_ahead: "Days ahead",
+  group_by_day: "Group by day (agenda)",
+  show_free_today: "Show free today",
   start_hour: "First hour",
   end_hour: "Last hour",
   min: "Minimum",

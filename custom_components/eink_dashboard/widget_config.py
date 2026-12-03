@@ -558,6 +558,10 @@ class CalendarWidget(WidgetBase, ListFields, total=False):
     """Days of events to fetch."""
     hide_icon: bool
     """Suppress the row icons."""
+    group_by_day: bool
+    """Agenda layout: a header per day, rows show only the time."""
+    show_free_today: bool
+    """Agenda layout: show "Today" with a placeholder when free."""
 
 
 class WeekCalendarWidget(WidgetBase, total=False):

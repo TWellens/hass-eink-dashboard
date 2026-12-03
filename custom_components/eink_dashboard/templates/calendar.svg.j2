@@ -12,6 +12,29 @@
     bar_width=bar_width,
     border_color=hex_black, bar_color=hex_gray) -%}
 {%- for row in rows -%}
+{%- if row.kind == "header" -%}
+<text x="{{ x_off + lpad }}"
+  y="{{ row.y + (header_h * 0.72) | round(1) }}"
+  font-family="{{ header_font_sz | font_family(font_family_name) }}"
+  font-size="{{ header_font_sz | font_px }}"
+  font-weight="{{ header_weight }}"
+  fill="{{ hex_gray }}">{{ row.text }}</text>
+{%- if divider_stroke_w -%}
+<line class="eink-divider"
+  x1="{{ x_off + lpad }}"
+  y1="{{ row.y + header_h - divider_y_off }}"
+  x2="{{ w - r_inset - rpad }}"
+  y2="{{ row.y + header_h - divider_y_off }}"
+  stroke="{{ hex_light_gray }}"
+  stroke-width="{{ divider_stroke_w }}"/>
+{%- endif -%}
+{%- elif row.kind == "free" -%}
+<text x="{{ x_off + lpad }}"
+  y="{{ row.y + (row_h * 0.5 + secondary_font_sz * 0.35) | round(1) }}"
+  font-family="{{ secondary_font_sz | font_family(font_family_name) }}"
+  font-size="{{ secondary_font_sz | font_px }}" font-style="italic"
+  fill="{{ hex_gray }}">{{ row.text }}</text>
+{%- else -%}
 {{ card_row(
     x=x_off, y=row.y,
     w=w - x_off - r_inset, row_h=row_h,
@@ -38,7 +61,7 @@
     letter=row.letter,
     lpad=lpad, rpad=rpad,
     hex_black=hex_black, hex_white=hex_white) }}
-{%- if not loop.last and divider_stroke_w -%}
+{%- if not loop.last and divider_stroke_w and not group_by_day -%}
 <line class="eink-divider"
   x1="{{ x_off + lpad }}"
   y1="{{ row.y + row_h + divider_y_off }}"
@@ -46,6 +69,7 @@
   y2="{{ row.y + row_h + divider_y_off }}"
   stroke="{{ hex_light_gray }}"
   stroke-width="{{ divider_stroke_w }}"/>
+{%- endif -%}
 {%- endif -%}
 {%- endfor -%}
 {%- endcall -%}

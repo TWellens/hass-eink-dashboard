@@ -560,6 +560,18 @@ export interface CalendarWidget extends WidgetBase {
    * row text at the left padding.  Default: false.
    */
   hide_icon?: boolean;
+  /**
+   * Agenda layout: a header per day ("Tomorrow, Jun 12") above that
+   * day's events, whose value column then shows only the start time
+   * or "All day".  `max_events` still counts events only.
+   * Default: false.
+   */
+  group_by_day?: boolean;
+  /**
+   * Agenda layout only: when nothing is scheduled today, show a
+   * "Today" header with a "No events" row.  Default: false.
+   */
+  show_free_today?: boolean;
 }
 
 /**
