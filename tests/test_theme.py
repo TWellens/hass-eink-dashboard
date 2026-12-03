@@ -232,3 +232,64 @@ class TestRenderWithTheme:
         high = self._svg(theme_contrast="high")
         assert 'fill="#787878"' in gray
         assert 'fill="#787878"' not in high
+
+
+class TestStyleOptions:
+    """Style updates from the card editor."""
+
+    def test_style_from_empty_options(self) -> None:
+        # Unset options read as the classic preset and default grid.
+        from custom_components.eink_dashboard.theme import (
+            DEFAULT_GRID,
+            style_from_options,
+        )
+
+        style = style_from_options({})
+        assert style["theme_preset"] == "classic"
+        assert style["theme_radius"] == "preset"
+        assert style["layout_grid"] == DEFAULT_GRID
+
+    def test_validate_accepts_known_values(self) -> None:
+        # Valid presets, tokens and grid values pass through.
+        from custom_components.eink_dashboard.theme import validate_style
+
+        update = validate_style(
+            {
+                "theme_preset": "soft",
+                "theme_radius": "8",
+                "theme_contrast": "preset",
+                "layout_grid": {"enabled": True, "columns": 6, "rows": 4},
+            }
+        )
+        assert update["theme_preset"] == "soft"
+        assert update["theme_radius"] == "8"
+        assert update["layout_grid"]["columns"] == 6
+        assert update["layout_grid"]["gap"] == 8
+        assert update["layout_grid"]["enabled"] is True
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            [],
+            {"theme_preset": "neon"},
+            {"theme_radius": "99"},
+            {"layout_grid": {"columns": 0}},
+            {"layout_grid": {"columns": True}},
+            {"layout_grid": {"depth": 3}},
+            {"font_family": "Roboto"},
+        ],
+    )
+    def test_validate_rejects_invalid(self, body: object) -> None:
+        # Unknown keys and out-of-range values are rejected.
+        from custom_components.eink_dashboard.theme import validate_style
+
+        with pytest.raises(ValueError):
+            validate_style(body)
+
+    def test_resolve_grid_clamps(self) -> None:
+        # Stored grid values are clamped to their limits.
+        from custom_components.eink_dashboard.theme import resolve_grid
+
+        grid = resolve_grid({"layout_grid": {"columns": 99, "gap": -5}})
+        assert grid["columns"] == 24
+        assert grid["gap"] == 0

@@ -119,6 +119,46 @@ export interface DisplayConfig {
    * list widget has no `row_height`; editor fallback is 56.
    */
   row_height?: number;
+  /** Display theme choices and editor grid (integration options). */
+  style?: DisplayStyle;
+}
+
+/**
+ * Editor layout grid. Only used to snap widgets while editing; the
+ * saved widgets keep plain pixel positions.
+ */
+export interface LayoutGrid {
+  /** Whether widgets snap to the grid instead of the 8 px raster. */
+  enabled: boolean;
+  /** Number of columns. */
+  columns: number;
+  /** Number of rows. */
+  rows: number;
+  /** Space between cells in pixels. */
+  gap: number;
+  /** Space around the grid in pixels. */
+  margin: number;
+}
+
+/**
+ * Display theme choices as stored in the integration options; token
+ * values are "preset" when they follow the preset.
+ */
+export interface DisplayStyle {
+  /** Theme preset: classic, minimal, cards, contrast or soft. */
+  theme_preset: string;
+  /** Card style override. */
+  theme_card_style: string;
+  /** Corner radius override in px, as a string. */
+  theme_radius: string;
+  /** Border width override in px, as a string. */
+  theme_border: string;
+  /** Title style override. */
+  theme_title_style: string;
+  /** Contrast override. */
+  theme_contrast: string;
+  /** Editor layout grid. */
+  layout_grid: LayoutGrid;
 }
 
 /** Static device metadata returned by the `eink_dashboard/layout` WebSocket command. */

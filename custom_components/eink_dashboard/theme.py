@@ -30,10 +30,8 @@ options renders exactly as before themes existed.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, TypedDict
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
+from collections.abc import Mapping
+from typing import Any, TypedDict
 
 
 class Theme(TypedDict):
@@ -240,3 +238,128 @@ def template_theme(
         "title_style": title_style or base.get("title_style", "plain"),
         "shadow_offset": SHADOW_OFFSET,
     }
+
+
+THEME_OPTION_KEYS = (
+    "theme_card_style",
+    "theme_radius",
+    "theme_border",
+    "theme_title_style",
+    "theme_contrast",
+)
+"""Option keys of the individual token overrides."""
+
+_TOKEN_CHOICES: dict[str, tuple[str, ...]] = {
+    "theme_card_style": CARD_STYLES,
+    "theme_radius": RADIUS_OPTIONS,
+    "theme_border": BORDER_OPTIONS,
+    "theme_title_style": TITLE_STYLES,
+    "theme_contrast": CONTRASTS,
+}
+
+DEFAULT_GRID: dict[str, Any] = {
+    "enabled": False,
+    "columns": 12,
+    "rows": 8,
+    "gap": 8,
+    "margin": 8,
+}
+"""Editor layout grid; ``layout_grid`` option, used only for snapping."""
+
+_GRID_LIMITS: dict[str, tuple[int, int]] = {
+    "columns": (1, 24),
+    "rows": (1, 24),
+    "gap": (0, 64),
+    "margin": (0, 128),
+}
+
+
+def resolve_grid(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the editor layout grid, filling in defaults.
+
+    Args:
+        options: Config entry options with an optional
+            ``layout_grid`` mapping.
+
+    Returns:
+        A complete grid dict (``enabled``, ``columns``, ``rows``,
+        ``gap``, ``margin``).
+    """
+    raw = options.get("layout_grid")
+    grid = dict(DEFAULT_GRID)
+    if isinstance(raw, Mapping):
+        grid["enabled"] = bool(raw.get("enabled", grid["enabled"]))
+        for key, (low, high) in _GRID_LIMITS.items():
+            value = raw.get(key)
+            if isinstance(value, int) and not isinstance(value, bool):
+                grid[key] = max(low, min(high, value))
+    return grid
+
+
+def style_from_options(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the raw theme choices and grid for the card editor.
+
+    Args:
+        options: Config entry options.
+
+    Returns:
+        ``theme_preset``, the token override keys (``"preset"``
+        when unset) and ``layout_grid``.
+    """
+    style: dict[str, Any] = {
+        "theme_preset": str(options.get("theme_preset", DEFAULT_THEME_PRESET)),
+    }
+    for key in THEME_OPTION_KEYS:
+        style[key] = str(options.get(key, PRESET))
+    style["layout_grid"] = resolve_grid(options)
+    return style
+
+
+def validate_style(body: object) -> dict[str, Any]:
+    """Validate a style update from the card editor.
+
+    Args:
+        body: Decoded JSON; a mapping with any of ``theme_preset``,
+            the token override keys and ``layout_grid``.
+
+    Returns:
+        The option values to merge into the config entry options.
+
+    Raises:
+        ValueError: When the body or a value is invalid.
+    """
+    if not isinstance(body, Mapping):
+        raise ValueError("Body must be an object")
+    update: dict[str, Any] = {}
+    for raw_key, value in body.items():
+        key = str(raw_key)
+        if key == "theme_preset":
+            if value not in THEME_PRESETS:
+                raise ValueError(f"Invalid theme preset: {value}")
+            update[key] = value
+        elif key in _TOKEN_CHOICES:
+            if value != PRESET and value not in _TOKEN_CHOICES[key]:
+                raise ValueError(f"Invalid value for {key}: {value}")
+            update[key] = value
+        elif key == "layout_grid":
+            if not isinstance(value, Mapping):
+                raise ValueError("layout_grid must be an object")
+            for raw_gkey, gvalue in value.items():
+                gkey = str(raw_gkey)
+                if gkey == "enabled":
+                    if not isinstance(gvalue, bool):
+                        raise ValueError("layout_grid.enabled must be bool")
+                    continue
+                if gkey not in _GRID_LIMITS:
+                    raise ValueError(f"Unknown grid field: {gkey}")
+                low, high = _GRID_LIMITS[gkey]
+                if (
+                    not isinstance(gvalue, int)
+                    or isinstance(gvalue, bool)
+                    or not low <= gvalue <= high
+                ):
+                    raise ValueError(f"Invalid value for grid {gkey}")
+            update[key] = resolve_grid({"layout_grid": value})
+        else:
+            raise ValueError(f"Unknown style field: {key}")
+    return update

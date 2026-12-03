@@ -31,3 +31,23 @@ exactly as before.
   *Title style* wins.
 - **Contrast** – `high` renders all text and dividers black, like the
   *Black text* and *Black dividers* options together.
+
+## Design studio
+
+In the dashboard card, click **Edit Widgets** and then **Design**:
+
+- **Theme** – the preset and token overrides above. **Save design**
+  stores them in the integration options (same as the options flow) and
+  re-renders the display.
+- **Layout grid** – columns, rows, gap and margin. With *Snap widgets
+  to the grid* on, dragged widgets jump to the nearest cell start and
+  resized widgets to whole cells; a dashed overlay shows the cells.
+  Shift still snaps to other widgets' edges. The grid is saved with
+  **Save design**.
+- **Layout templates** – place the widgets, in list order, into a
+  predefined arrangement for the display orientation and switch the
+  grid to match. Separators and widgets beyond the last slot keep
+  their place. Nothing is stored until you save the widgets in the
+  editor.
+- **Export** – shows the widgets and style as YAML to copy, e.g. for a
+  backup or to share a layout.

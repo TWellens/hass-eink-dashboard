@@ -25,7 +25,19 @@ import type {
   RenderWidgetResponse,
   Handle,
   WidgetBounds,
+  DisplayStyle,
+  LayoutGrid,
 } from "./types/ha.js";
+import {
+  DEFAULT_GRID,
+  applyTemplate,
+  gridTracks,
+  snapPointToGrid,
+  snapRectToGrid,
+  toYaml,
+  type LayoutTemplate,
+} from "./studio-math.js";
+import { STUDIO_CSS, StudioPanel } from "./studio-panel.js";
 import {
   MIN_RESIZE_DIM,
   snap,
@@ -214,6 +226,13 @@ class EinkDashboardCard extends HTMLElement {
   private _handleEls: HTMLDivElement[] = [];
   private _guideLineX: HTMLDivElement | null = null;
   private _guideLineY: HTMLDivElement | null = null;
+  // Design studio state
+  private _studio: StudioPanel | null = null;
+  private _studioBtn!: HTMLButtonElement;
+  private _studioContainer!: HTMLElement;
+  private _gridOverlay: HTMLDivElement | null = null;
+  /** Grid edited in the studio but not saved yet; overrides the stored one. */
+  private _gridPreview: LayoutGrid | null = null;
 
   constructor() {
     super();
@@ -243,6 +262,8 @@ class EinkDashboardCard extends HTMLElement {
       this._showServerImage = false;
       this._editMode = false;
       this._editor = null;
+      this._studio = null;
+      this._gridPreview = null;
       if (this._copyTimeout) { clearTimeout(this._copyTimeout); this._copyTimeout = null; }
       // Reset interaction state on entry change.
       this._dragIndex = -1;
@@ -444,6 +465,13 @@ class EinkDashboardCard extends HTMLElement {
           background: var(--card-background-color, #fff);
           color: var(--primary-text-color, #212121);
         }
+        .grid-overlay {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          z-index: 1;
+        }
+        ${STUDIO_CSS}
         .copy-btn.copied {
           background: var(--success-color, #4caf50);
           color: #fff;
@@ -462,10 +490,15 @@ class EinkDashboardCard extends HTMLElement {
           <button class="toggle-btn" title="Toggle between SVG preview and server-rendered image">
             Show rendered image
           </button>
+          <button class="toggle-btn studio-btn" style="display:none"
+            title="Theme, layout grid, templates and YAML export">
+            Design
+          </button>
           <button class="toggle-btn edit-btn" title="Edit widget layout">
             Edit Widgets
           </button>
         </div>
+        <div class="studio-container" style="display:none"></div>
         <div class="editor-container" style="display:none"></div>
         <div class="save-error"></div>
       </ha-card>
@@ -476,6 +509,9 @@ class EinkDashboardCard extends HTMLElement {
     this._editBtn = this.shadowRoot!.querySelector<HTMLButtonElement>(".edit-btn")!;
     this._editBtn.addEventListener("click", () => this._onToggleEdit());
     this._editorContainer = this.shadowRoot!.querySelector<HTMLElement>(".editor-container")!;
+    this._studioContainer = this.shadowRoot!.querySelector<HTMLElement>(".studio-container")!;
+    this._studioBtn = this.shadowRoot!.querySelector<HTMLButtonElement>(".studio-btn")!;
+    this._studioBtn.addEventListener("click", () => this._onToggleStudio());
     this._saveError = this.shadowRoot!.querySelector<HTMLElement>(".save-error")!;
     this._headerEl = this.shadowRoot!.querySelector<HTMLElement>(".card-header")!;
     this._copyBtn = this.shadowRoot!.querySelector<HTMLButtonElement>(".copy-btn")!;
@@ -507,6 +543,7 @@ class EinkDashboardCard extends HTMLElement {
       this._editBtn.classList.add("active");
       this._editorContainer.style.display = "block";
       this._svgContainer?.classList.add("edit-mode");
+      this._studioBtn.style.display = "";
       if (!this._editor) {
         this._editor = document.createElement("eink-dashboard-editor") as unknown as EinkEditorElement;
         this._editor.addEventListener(
@@ -526,7 +563,112 @@ class EinkDashboardCard extends HTMLElement {
       this._editorContainer.style.display = "none";
       this._svgContainer?.classList.remove("edit-mode");
       this._clearHandles();
+      this._studioBtn.style.display = "none";
+      this._studioBtn.classList.remove("active");
+      this._studioContainer.style.display = "none";
+      this._gridPreview = null;
     }
+    this._renderGridOverlay();
+  }
+
+  // ── Design studio ─────────────────────────────────────────────────────────
+
+  /** The grid used for snapping and the overlay. */
+  private _grid(): LayoutGrid {
+    return this._gridPreview
+      ?? this._layout?.display.style?.layout_grid
+      ?? DEFAULT_GRID;
+  }
+
+  /** Show or hide the design studio panel. */
+  private _onToggleStudio(): void {
+    if (!this._layout) return;
+    const open = this._studioContainer.style.display === "none";
+    this._studioContainer.style.display = open ? "block" : "none";
+    this._studioBtn.classList.toggle("active", open);
+    if (open) {
+      if (!this._studio) {
+        this._studio = new StudioPanel({
+          saveStyle: (update) => this._saveStyle(update),
+          previewGrid: (grid) => {
+            this._gridPreview = grid;
+            this._renderGridOverlay();
+          },
+          applyTemplate: (tpl) => this._applyTemplate(tpl),
+          exportYaml: () => toYaml({
+            widgets: this._layout?.widgets ?? [],
+            style: this._layout?.display.style ?? {},
+          }),
+        });
+        this._studioContainer.appendChild(this._studio.el);
+      }
+      const { width, height, style } = this._layout.display;
+      this._studio.setStyle(style, width, height);
+      if (this._gridPreview) this._studio.setGrid(this._gridPreview);
+    }
+  }
+
+  /**
+   * Persist a theme/grid update and refresh the preview.
+   *
+   * @param update - Style fields to store.
+   * @returns The stored style.
+   */
+  private async _saveStyle(update: Partial<DisplayStyle>): Promise<DisplayStyle> {
+    const resp = await this._hass!.callApi<{ style: DisplayStyle }>(
+      "POST",
+      `eink_dashboard/${this._resolvedEntryId}/style`,
+      update,
+    );
+    if (this._layout) this._layout.display.style = resp.style;
+    this._gridPreview = null;
+    this._renderGridOverlay();
+    void this._fetchWidgetSvgs();
+    return resp.style;
+  }
+
+  /**
+   * Arrange the widgets with a layout template (unsaved until the
+   * editor's save button is used) and switch the grid to match.
+   *
+   * @param tpl - Template to apply.
+   */
+  private _applyTemplate(tpl: LayoutTemplate): void {
+    if (!this._layout) return;
+    const { width, height } = this._layout.display;
+    const result = applyTemplate(
+      this._layout.widgets, tpl, this._grid(), width, height,
+    );
+    this._layout.widgets = result.widgets;
+    this._gridPreview = { ...result.grid, enabled: true };
+    this._studio?.setGrid(this._gridPreview);
+    this._editor?.setWidgets(this._layout.widgets);
+    this._renderGridOverlay();
+    void this._fetchWidgetSvgs();
+  }
+
+  /** Draw the grid cells over the canvas while editing with the grid on. */
+  private _renderGridOverlay(): void {
+    const overlay = this._gridOverlay;
+    if (!overlay || !this._layout) return;
+    const grid = this._grid();
+    if (!this._editMode || !grid.enabled) {
+      overlay.innerHTML = "";
+      return;
+    }
+    const { width, height } = this._layout.display;
+    const cols = gridTracks(width, grid.columns, grid.gap, grid.margin);
+    const rows = gridTracks(height, grid.rows, grid.gap, grid.margin);
+    let rects = "";
+    cols.starts.forEach((x, i) => {
+      rows.starts.forEach((y, j) => {
+        rects += `<rect x="${x}" y="${y}" width="${cols.ends[i] - x}"`
+          + ` height="${rows.ends[j] - y}" fill="rgba(3,169,244,0.06)"`
+          + ` stroke="rgba(3,169,244,0.45)" stroke-dasharray="4 3"/>`;
+      });
+    });
+    overlay.innerHTML = `<svg width="${width}" height="${height}"`
+      + ` xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
   }
 
   private _onWidgetChange(ev: CustomEvent<{ widgets: Widget[] }>): void {
@@ -672,6 +814,13 @@ class EinkDashboardCard extends HTMLElement {
     guideY.className = "guide-line guide-line-y";
     svgCanvas.appendChild(guideY);
     this._guideLineY = guideY;
+
+    // Must come after the handles: _updateSvgDom addresses widget
+    // wrappers by child index from the start of the canvas.
+    const gridOverlay = document.createElement("div");
+    gridOverlay.className = "grid-overlay";
+    svgCanvas.appendChild(gridOverlay);
+    this._gridOverlay = gridOverlay;
 
     const img = document.createElement("img");
     img.className = "server-render";
@@ -1258,6 +1407,15 @@ class EinkDashboardCard extends HTMLElement {
         );
         if (r.x !== undefined) w.x = r.x;
         w.w = r.w;
+        if (this._grid().enabled) {
+          const { width, height } = this._layout.display;
+          const g = snapRectToGrid(
+            { x: w.x ?? s.x, y: s.y, w: w.w ?? startW, h: 1 },
+            this._grid(), width, height,
+          );
+          w.x = g.x;
+          w.w = g.w;
+        }
         if (wrapper) {
           // "e" handle doesn't write w.x (left edge is fixed);
           // w.x ?? s.x correctly falls back to the captured start x.
@@ -1279,6 +1437,17 @@ class EinkDashboardCard extends HTMLElement {
         if (r.y !== undefined) w.y = r.y;
         w.w = r.w;
         w.h = r.h;
+        if (this._grid().enabled) {
+          const { width, height } = this._layout.display;
+          const g = snapRectToGrid(
+            { x: w.x ?? s.x, y: w.y ?? s.y, w: r.w, h: r.h },
+            this._grid(), width, height,
+          );
+          w.x = g.x;
+          w.y = g.y;
+          w.w = g.w;
+          w.h = g.h;
+        }
         // Scale font proportionally for the weather widget, where
         // font_size controls rendered text size.  Other widget types
         // derive font sizes from h directly, so no change needed.
@@ -1334,6 +1503,11 @@ class EinkDashboardCard extends HTMLElement {
         w.x = Math.max(0, Math.min(width - 1, snapped.x));
         w.y = Math.max(0, Math.min(height - 1, snapped.y));
         this._showGuides(snapped.guideX, snapped.guideY);
+      } else if (this._grid().enabled) {
+        const p = snapPointToGrid(rawX, rawY, this._grid(), width, height);
+        w.x = p.x;
+        w.y = p.y;
+        this._hideGuides();
       } else {
         w.x = snap(rawX);
         w.y = snap(rawY);

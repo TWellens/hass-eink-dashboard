@@ -62,6 +62,10 @@ def _layout_url(entry_id: str) -> str:
     return f"/api/eink_dashboard/{entry_id}/layout"
 
 
+def _style_url(entry_id: str) -> str:
+    return f"/api/eink_dashboard/{entry_id}/style"
+
+
 async def _setup_entry(
     hass: HomeAssistant,
     *,
@@ -839,5 +843,67 @@ class TestEinkLayoutViewPost:
 
         client = await hass_client_no_auth()
         resp = await client.post(_layout_url(entry.entry_id), json=[])
+
+        assert resp.status == 401
+
+
+class TestEinkStyleView:
+    async def test_layout_get_includes_style(
+        self, hass: HomeAssistant, hass_client: ClientSessionGenerator
+    ) -> None:
+        # The layout response carries the current theme and grid.
+        entry = await _setup_entry(hass)
+
+        client = await hass_client()
+        resp = await client.get(_layout_url(entry.entry_id))
+
+        style = (await resp.json())["display"]["style"]
+        assert style["theme_preset"] == "classic"
+        assert style["layout_grid"]["columns"] == 12
+
+    async def test_post_updates_options_and_refreshes(
+        self, hass: HomeAssistant, hass_client: ClientSessionGenerator
+    ) -> None:
+        # A valid update lands in the options and re-renders.
+        entry = await _setup_entry(hass)
+        entity = entry.runtime_data.entity
+        entity.async_request_refresh = AsyncMock()
+
+        client = await hass_client()
+        resp = await client.post(
+            _style_url(entry.entry_id),
+            json={"theme_preset": "cards", "layout_grid": {"enabled": True}},
+        )
+
+        assert resp.status == 200
+        assert entry.options["theme_preset"] == "cards"
+        assert entry.options["layout_grid"]["enabled"] is True
+        entity.async_request_refresh.assert_called_once()
+
+    async def test_post_rejects_invalid(
+        self, hass: HomeAssistant, hass_client: ClientSessionGenerator
+    ) -> None:
+        # Invalid values are rejected and the options stay untouched.
+        entry = await _setup_entry(hass)
+        before = dict(entry.options)
+
+        client = await hass_client()
+        resp = await client.post(
+            _style_url(entry.entry_id), json={"theme_preset": "neon"}
+        )
+
+        assert resp.status == 400
+        assert dict(entry.options) == before
+
+    async def test_post_requires_auth(
+        self,
+        hass: HomeAssistant,
+        hass_client_no_auth: ClientSessionGenerator,
+    ) -> None:
+        # Style updates require authentication.
+        entry = await _setup_entry(hass)
+
+        client = await hass_client_no_auth()
+        resp = await client.post(_style_url(entry.entry_id), json={})
 
         assert resp.status == 401

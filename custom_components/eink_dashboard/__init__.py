@@ -76,7 +76,7 @@ from .data import (
     EinkDashboardRuntimeData,
     get_loaded_entry,
 )
-from .http import EinkLayoutView, EinkPublicImageView
+from .http import EinkLayoutView, EinkPublicImageView, EinkStyleView
 from .store import EinkDashboardStore
 from .svg_render import render_widget_svg
 from .theme import resolve_theme
@@ -1106,6 +1106,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
     hass.http.register_view(EinkPublicImageView())
     hass.http.register_view(EinkLayoutView())
+    hass.http.register_view(EinkStyleView())
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(

@@ -31,6 +31,7 @@ from .const import (
     resolve_device_preset,
 )
 from .data import get_loaded_entry
+from .theme import style_from_options, validate_style
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +77,7 @@ class EinkLayoutView(HomeAssistantView):
                     "height": height,
                     "display_levels": preset.display_levels,
                     "row_height": default_list_row_height(entry.options),
+                    "style": style_from_options(entry.options),
                 },
                 "device": {
                     "name": entry.title,
@@ -144,6 +146,45 @@ class EinkLayoutView(HomeAssistantView):
         await data.entity.async_request_refresh(body)
 
         return web.json_response({"status": "ok"})
+
+
+class EinkStyleView(HomeAssistantView):
+    """Authenticated API view to update the display theme and grid."""
+
+    url = "/api/eink_dashboard/{entry_id}/style"
+    name = "api:eink_dashboard:style"
+    requires_auth = True
+
+    async def post(self, request: web.Request, entry_id: str) -> web.Response:
+        """Merge a validated style update into the entry options.
+
+        The body may hold ``theme_preset``, the ``theme_*`` token
+        overrides and ``layout_grid``; see ``theme.validate_style``.
+        The image is re-rendered with the new theme.
+        """
+        hass = request.app["hass"]
+        entry = get_loaded_entry(hass, entry_id)
+        if entry is None:
+            raise web.HTTPNotFound()
+
+        try:
+            body = await request.json()
+        except ValueError:
+            raise web.HTTPBadRequest(text="Invalid JSON") from None
+        try:
+            update = validate_style(body)
+        except ValueError as err:
+            raise web.HTTPBadRequest(text=str(err)) from None
+
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, **update}
+        )
+        data = entry.runtime_data
+        if data.entity is not None:
+            await data.entity.async_request_refresh(data.widgets)
+        return web.json_response(
+            {"status": "ok", "style": style_from_options(entry.options)}
+        )
 
 
 class EinkPublicImageView(HomeAssistantView):
