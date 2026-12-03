@@ -22,6 +22,7 @@ from typing import Any, ClassVar
 from unittest.mock import patch
 
 from custom_components.eink_dashboard.svg_render import render_widget_svg
+from custom_components.eink_dashboard.theme import resolve_theme
 from tests.helpers import (
     assert_all_white,
     assert_has_dark_pixels,
@@ -257,3 +258,40 @@ class TestRenderWeekStrip:
         # An optional title is drawn above the strip.
         svg = self._svg(self._widget(title="This week"))
         assert "This week" in svg
+
+    # ── Card frame ───────────────────────────────────────
+
+    def test_no_frame_by_default(self) -> None:
+        # Without a card style the columns span the full width.
+        svg = self._svg(self._widget())
+        assert '<rect x="1" y="1"' not in svg
+        assert re.search(r'<rect x="2" y="0"', svg)
+
+    def test_border_frame_insets_columns(self) -> None:
+        # A border frame is drawn and the columns move inside it.
+        svg = self._svg(self._widget(card_style="border"))
+        assert 'stroke="#000000"' in svg or 'stroke="#000"' in svg
+        assert not re.search(r'<rect x="2" y="0"', svg)
+        first_num_x = float(re.findall(r'class="ws-num" x="([\d.]+)"', svg)[0])
+        assert first_num_x > 840 / 7 / 2
+
+    def test_theme_frames_strip(self) -> None:
+        # The theme's card style and radius reach the strip.
+        svg = self._svg(
+            self._widget(), theme=resolve_theme({"theme_preset": "cards"})
+        )
+        assert 'rx="14"' in svg
+
+    def test_shadow_frame(self) -> None:
+        # The shadow style draws the offset block.
+        svg = self._svg(self._widget(card_style="shadow"))
+        assert 'class="eink-card-shadow"' in svg
+
+    def test_left_bar_frame(self) -> None:
+        # The left bar style draws the bar and shifts the columns.
+        plain = self._svg(self._widget())
+        bar = self._svg(self._widget(card_style="left_bar"))
+        x_plain = float(re.findall(r'class="ws-num" x="([\d.]+)"', plain)[0])
+        x_bar = float(re.findall(r'class="ws-num" x="([\d.]+)"', bar)[0])
+        assert 'class="eink-divider"' in bar
+        assert x_bar > x_plain

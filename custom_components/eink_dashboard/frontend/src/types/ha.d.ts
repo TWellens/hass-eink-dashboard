@@ -1577,6 +1577,8 @@ export interface WeekStripWidget extends WidgetBase {
   days?: number;
   /** Optional header text shown above the strip. */
   title?: string;
+  /** Decorative frame style. */
+  card_style?: CardStyle;
 }
 
 export type Widget =

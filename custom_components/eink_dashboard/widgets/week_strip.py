@@ -27,8 +27,14 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
-from ..const import COLOR_LIGHT_GRAY, DisplayConfig, FontWeight
+from ..const import (
+    COLOR_LIGHT_GRAY,
+    DEFAULT_CARD_STYLE,
+    DisplayConfig,
+    FontWeight,
+)
 from ..svg_render import _fit_width_filter, _weather_svg_filter
+from ..theme import FRAMED_CARD_STYLES, SHADOW_OFFSET
 from ._helpers import _color_context, _resolve_tz, _widget_dim
 from .week_calendar import _snap_gray, _title_band, week_calendar_entity_ids
 
@@ -235,8 +241,8 @@ def _build_week_strip_context(
             (calendar entity ID or list of IDs; their position picks
             the marker shape: dot, ring, square, diamond),
             ``weather_entity`` (optional weather entity),
-            ``days`` (1-7, default 7), ``title``, ``x``, ``y``,
-            ``w``, ``h``.
+            ``days`` (1-7, default 7), ``title``, ``card_style``,
+            ``x``, ``y``, ``w``, ``h``.
         config: Display config with ``states``, ``language``,
             ``time_format``, ``display_levels``, ``font_scale`` and
             ``time_zone``.
@@ -277,12 +283,28 @@ def _build_week_strip_context(
     title_font_sz, title_weight, content_y, content_h = _title_band(
         cast("WeekCalendarWidget", widget), title, svg_h, font_scale
     )
-    col_w = svg_w / n_days
+
+    # Card frame: the day columns sit inside the frame's insets.
+    card_style = str(widget.get("card_style", DEFAULT_CARD_STYLE))
+    framed = card_style in FRAMED_CARD_STYLES
+    card_pad = max(4, round(min(svg_w / n_days, content_h) * 0.06))
+    bar_w = max(3, round(card_pad * 0.5)) if card_style == "left_bar" else 0
+    ix0 = (card_pad if framed else 0) + (bar_w + card_pad if bar_w else 0)
+    ix1 = svg_w - (card_pad if framed else 0)
+    iy0 = content_y + (card_pad if framed else 0)
+    iy1 = svg_h - (card_pad if framed else 0)
+    if card_style == "shadow":
+        ix1 -= SHADOW_OFFSET
+        iy1 -= SHADOW_OFFSET
+    inner_w = max(1, ix1 - ix0)
+    body_h = max(1, iy1 - iy0)
+
+    col_w = inner_w / n_days
     pad = max(3, round(col_w * 0.06))
 
     # Sizes follow the column width and the available height, so the
     # strip works both as a wide banner and as a tall block.
-    header_h = max(24, round(min(col_w * 0.5, content_h * 0.28)))
+    header_h = max(24, round(min(col_w * 0.5, body_h * 0.28)))
     weekday_font = max(9, round(header_h * 0.3 * font_scale))
     num_font = max(11, round(header_h * 0.44 * font_scale))
     forecast = _forecast_by_day(states, str(widget.get("weather_entity", "")))
@@ -294,15 +316,15 @@ def _build_week_strip_context(
     pill_h = round(ev_font * 1.6)
     marker_r = max(2, round(ev_font * 0.24))
     text_w = col_w - 2 * pad
-    bottom = content_y + content_h
+    bottom = iy1
 
     regular = _font_weight_svg(FontWeight.REGULAR)
     bold = _font_weight_svg(FontWeight.BOLD)
 
     columns: list[dict[str, object]] = []
     for i, day in enumerate(_collect(widget, states, days, time_format)):
-        cx0 = round(i * col_w)
-        cx1 = round((i + 1) * col_w)
+        cx0 = round(ix0 + i * col_w)
+        cx1 = round(ix0 + (i + 1) * col_w)
         col: dict[str, object] = {
             "x": cx0,
             "w": cx1 - cx0,
@@ -314,7 +336,7 @@ def _build_week_strip_context(
             "blocks": [],
             "more": 0,
         }
-        y = content_y + header_h + gap
+        y = iy0 + header_h + gap
         entry = forecast.get(day.day)
         if wx_h:
             if entry is not None:
@@ -394,6 +416,7 @@ def _build_week_strip_context(
         "title_font_sz": title_font_sz,
         "title_weight": title_weight,
         "content_y": content_y,
+        "body_y": iy0,
         "header_h": header_h,
         "bottom": bottom,
         "columns": columns,
@@ -402,7 +425,12 @@ def _build_week_strip_context(
         "temp_font": temp_font,
         "ev_font": ev_font,
         "marker_r": marker_r,
-        "radius": max(2, round(header_h * 0.12)),
+        "today_radius": max(2, round(header_h * 0.12)),
+        "card_style": card_style,
+        "card_h": svg_h - content_y,
+        "radius": max(4, round(header_h * 0.3)),
+        "border": max(1, round(header_h / 24)),
+        "bar_w": bar_w,
         "regular": regular,
         "bold": bold,
         "line_color": _snap_gray(COLOR_LIGHT_GRAY, display_levels),

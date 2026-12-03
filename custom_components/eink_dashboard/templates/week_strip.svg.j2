@@ -1,30 +1,36 @@
-{%- from "_macros.svg.j2" import widget_title with context -%}
+{%- from "_macros.svg.j2" import widget_title, card_container with context -%}
 <svg xmlns="http://www.w3.org/2000/svg"
      width="{{ w }}" height="{{ h }}">
 {%- if has_days -%}
 {{ widget_title(title, title_font_sz, fill=hex_gray,
     weight=title_weight) }}
+{%- call card_container(
+    x=0, y=content_y, w=w, h=card_h,
+    card_style=card_style,
+    radius=radius, border=border,
+    bar_width=bar_w,
+    border_color=hex_black, bar_color=hex_gray) -%}
 {%- for col in columns -%}
 {#- Column separator below the header; half-pixel offset keeps the
     1 px line on whole pixels. -#}
 {%- if not loop.first -%}
-<line x1="{{ col.x + 0.5 }}" y1="{{ content_y + header_h }}"
+<line x1="{{ col.x + 0.5 }}" y1="{{ body_y + header_h }}"
       x2="{{ col.x + 0.5 }}" y2="{{ bottom }}"
       stroke="{{ line_color }}" stroke-width="1"/>
 {%- endif -%}
 {%- if col.is_today -%}
-<rect x="{{ col.x + 2 }}" y="{{ content_y }}"
+<rect x="{{ col.x + 2 }}" y="{{ body_y }}"
       width="{{ col.w - 4 }}" height="{{ header_h }}"
-      rx="{{ radius }}" fill="{{ hex_black }}"/>
+      rx="{{ today_radius }}" fill="{{ hex_black }}"/>
 {%- endif -%}
 <text class="ws-day" x="{{ col.cx }}"
-  y="{{ content_y + (header_h * 0.36) | round(1) }}"
+  y="{{ body_y + (header_h * 0.36) | round(1) }}"
   font-family="{{ weekday_font | font_family(font_family_name) }}"
   font-size="{{ weekday_font | font_px }}" font-weight="{{ bold }}"
   text-anchor="middle"
   fill="{{ hex_white if col.is_today else hex_gray }}">{{ col.weekday }}</text>
 <text class="ws-num" x="{{ col.cx }}"
-  y="{{ content_y + (header_h * 0.84) | round(1) }}"
+  y="{{ body_y + (header_h * 0.84) | round(1) }}"
   font-family="{{ num_font | font_family(font_family_name) }}"
   font-size="{{ num_font | font_px }}" font-weight="{{ bold }}"
   text-anchor="middle"
@@ -79,5 +85,6 @@
   text-anchor="middle" fill="{{ hex_gray }}">+{{ col.more }}</text>
 {%- endif -%}
 {%- endfor -%}
+{%- endcall -%}
 {%- endif -%}
 </svg>

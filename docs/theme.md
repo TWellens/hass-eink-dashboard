@@ -21,8 +21,8 @@ exactly as before.
 - **Card style** – frame for widgets whose own card style is *None*:
   `border`, `filled` (light gray card), `shadow` (bordered card over an
   offset black block), `left_bar` or `none`. Widgets with an explicit
-  style keep it. Headings, separators, frames and the week views are
-  never framed by the theme.
+  style keep it. Headings, separators, frames and the week calendar
+  are never framed by the theme; the week strip is.
 - **Corner radius / Border width** – size of every card frame in px,
   also of frames a widget sets itself.
 - **Title style** – `plain`, `underline` or `bar` (white title on a

@@ -129,6 +129,7 @@ THEMED_WIDGET_TYPES = frozenset(
         "waste_schedule",
         "weather",
         "weather_today",
+        "week_strip",
     }
 )
 """Widget types that take the theme's card style when they have none.

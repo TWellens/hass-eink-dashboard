@@ -240,6 +240,7 @@ export const WIDGET_TYPES: Record<string, WidgetTypeMeta> = {
       h: 220,
       entity: "",
       days: 7,
+      card_style: DEFAULT_CARD_STYLE,
     },
   },
   sensor: {
@@ -1623,6 +1624,7 @@ export const SCHEMAS: Record<
         },
         { name: "title", selector: { text: {} } },
         titleStyleSelector(),
+        cardStyleSelector(),
         {
           name: "days",
           default: 7,
