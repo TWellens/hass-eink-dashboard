@@ -1502,6 +1502,23 @@ export interface MeteogramWidget extends WidgetBase {
 }
 
 /**
+ * Weather today widget: large condition icon and current temperature,
+ * today's high/low/precipitation, labelled readings and a strip of
+ * the coming hours (when there is room).
+ */
+export interface WeatherTodayWidget extends WidgetBase {
+  type: "weather_today";
+  /** HA weather entity ID. */
+  entity?: string;
+  /** Header text; omitted shows "Today · <date>", empty hides it. */
+  title?: string;
+  /** Show the strip of coming hours. Defaults to true. */
+  show_hourly?: boolean;
+  /** Card frame style. */
+  card_style?: CardStyle;
+}
+
+/**
  * Week strip widget: one column per day starting today, with the
  * weekday and day number (today inverted), an optional weather icon
  * with the daily high, and the day's events. All-day events render
@@ -1531,6 +1548,7 @@ export type Widget =
   | CalendarWidget
   | WeekCalendarWidget
   | WeekStripWidget
+  | WeatherTodayWidget
   | TileWidget
   | HeadingWidget
   | EntitiesWidget

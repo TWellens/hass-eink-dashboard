@@ -525,7 +525,7 @@ async def _fetch_forecasts(
     forecasts for ``METEOGRAM`` widgets, written to
     ``states[entity_id]["attributes"]["forecast_hourly"]``.
     ``WEEK_STRIP`` widgets add their ``weather_entity`` to the daily
-    set. This way
+    set; ``WEATHER_TODAY`` widgets need both forecasts. This way
     ``render_widget_svg`` sees the same data as the scheduled image
     render path.
 
@@ -549,6 +549,9 @@ async def _fetch_forecasts(
             continue
         if w.get("type") == WidgetType.WEATHER:
             weather_entities.add(eid)
+        elif w.get("type") == WidgetType.WEATHER_TODAY:
+            weather_entities.add(eid)
+            meteogram_entities.add(eid)
         elif w.get("type") == WidgetType.METEOGRAM:
             meteogram_entities.add(eid)
 

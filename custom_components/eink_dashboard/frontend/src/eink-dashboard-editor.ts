@@ -213,6 +213,21 @@ export const WIDGET_TYPES: Record<string, WidgetTypeMeta> = {
       end_hour: 20,
     },
   },
+  weather_today: {
+    label: "Weather today",
+    description: "Hero view of today: temperature, readings, hours",
+    icon: "mdi:weather-sunny",
+    defaults: {
+      type: "weather_today",
+      entity: "",
+      x: 24,
+      y: 0,
+      w: 400,
+      h: 300,
+      show_hourly: true,
+      card_style: DEFAULT_CARD_STYLE,
+    },
+  },
   week_strip: {
     label: "Week strip",
     description: "Seven days from today with weather and events",
@@ -1551,6 +1566,42 @@ export const SCHEMAS: Record<
       ],
     },
   ],
+  weather_today: (d) => [
+    identitySection(),
+    {
+      name: "content",
+      type: "expandable",
+      flatten: true,
+      expanded: true,
+      title: "Content",
+      icon: "mdi:weather-sunny",
+      schema: [
+        {
+          name: "entity",
+          required: true,
+          selector: { entity: { domain: "weather" } },
+        },
+        { name: "title", selector: { text: {} } },
+        { name: "show_hourly", default: true, selector: { boolean: {} } },
+      ],
+    },
+    {
+      name: "layout_pos",
+      type: "expandable",
+      flatten: true,
+      title: "Layout",
+      icon: "mdi:move-resize",
+      schema: [{ type: "grid", name: "", schema: posXYWH(d) }],
+    },
+    {
+      name: "appearance",
+      type: "expandable",
+      flatten: true,
+      title: "Appearance",
+      icon: "mdi:palette",
+      schema: [cardStyleSelector(), titleStyleSelector()],
+    },
+  ],
   week_strip: (d) => [
     identitySection(),
     {
@@ -2250,6 +2301,7 @@ export const LABELS: Record<string, string> = {
   state_content: "State attribute",
   title: "Title",
   title_style: "Title style",
+  show_hourly: "Show coming hours",
   x: "X", y: "Y", w: "Width", h: "Height",
   fill_color: "Fill color",
   border_width: "Border width",
@@ -2396,7 +2448,7 @@ export function getSummary(widget: Widget): string {
     t === "weather" || t === "tile" || t === "entity"
     || t === "sensor" || t === "calendar" || t === "gauge"
     || t === "meteogram" || t === "week_calendar"
-    || t === "week_strip"
+    || t === "week_strip" || t === "weather_today"
   ) {
     const entity = widget.entity;
     const label = Array.isArray(entity) ? entity.join(", ") : entity;

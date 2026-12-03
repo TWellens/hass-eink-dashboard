@@ -581,3 +581,4 @@ class WidgetType(StrEnum):
     METEOGRAM = "meteogram"
     WEEK_CALENDAR = "week_calendar"
     WEEK_STRIP = "week_strip"
+    WEATHER_TODAY = "weather_today"

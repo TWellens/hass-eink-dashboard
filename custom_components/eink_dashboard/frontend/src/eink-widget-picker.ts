@@ -37,6 +37,7 @@ export const ICON_FALLBACK: Record<string, string> = {
   "mdi:calendar": "📅",
   "mdi:calendar-week": "🗓",
   "mdi:calendar-range": "📆",
+  "mdi:weather-sunny": "☀",
   "mdi:gauge": "◎",
   "mdi:rectangle-outline": "□",
   "mdi:weather-cloudy": "☁",

@@ -1,0 +1,62 @@
+{%- from "_macros.svg.j2" import widget_title, card_container with context -%}
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="{{ w }}" height="{{ h }}">
+{%- if has_state -%}
+{{ widget_title(title, title_font_sz, fill=hex_gray,
+    weight=title_weight) }}
+{%- call card_container(
+    x=0, y=content_y, w=w, h=card_h,
+    card_style=card_style,
+    radius=radius, border=border,
+    bar_width=bar_w,
+    border_color=hex_black, bar_color=hex_gray) -%}
+<g class="wt-icon" transform="translate({{ hero.icon_x }}, {{ hero.icon_y }})">{{ hero.icon_svg }}</g>
+<text class="wt-temp" x="{{ hero.temp_x }}" y="{{ hero.temp_y }}"
+  font-family="{{ temp_font | font_family(font_family_name) }}"
+  font-size="{{ temp_font | font_px }}" font-weight="{{ bold }}"
+  fill="{{ hex_black }}">{{ hero.temp }}</text>
+{%- for s in side -%}
+<text x="{{ hero.side_x }}" y="{{ s.y }}"
+  font-family="{{ side_font | font_family(font_family_name) }}"
+  font-size="{{ side_font | font_px }}"
+  font-weight="{{ regular }}"
+  text-anchor="end"
+  fill="{{ hex_black if s.fill == 'ink' else hex_gray }}">{{ s.text }}</text>
+{%- endfor -%}
+{%- for st in stats -%}
+<text x="{{ st.x }}" y="{{ st.label_y }}"
+  font-family="{{ stat_label_font | font_family(font_family_name) }}"
+  font-size="{{ stat_label_font | font_px }}" font-weight="{{ regular }}"
+  fill="{{ hex_gray }}">{{ st.label }}</text>
+<text x="{{ st.x }}" y="{{ st.value_y }}"
+  font-family="{{ stat_value_font | font_family(font_family_name) }}"
+  font-size="{{ stat_value_font | font_px }}" font-weight="{{ bold }}"
+  fill="{{ hex_black }}">{{ st.value }}</text>
+{%- endfor -%}
+{%- if hours -%}
+<line class="eink-divider" x1="{{ ix0 }}" y1="{{ rule_y + 0.5 }}"
+      x2="{{ ix1 }}" y2="{{ rule_y + 0.5 }}"
+      stroke="{{ hex_light_gray }}" stroke-width="1"/>
+{%- for hr in hours -%}
+{%- if hr.is_now -%}
+<rect x="{{ hr.box_x }}" y="{{ box_y }}"
+      width="{{ hr.box_w }}" height="{{ box_h }}"
+      rx="{{ (radius * 0.6) | round | int }}" fill="none"
+      stroke="{{ hex_black }}" stroke-width="{{ border }}"/>
+{%- endif -%}
+<text class="wt-hour" x="{{ hr.cx }}" y="{{ hr.label_y }}"
+  font-family="{{ hour_font | font_family(font_family_name) }}"
+  font-size="{{ hour_font | font_px }}"
+  font-weight="{{ bold if hr.is_now else regular }}"
+  text-anchor="middle"
+  fill="{{ hex_black if hr.is_now else hex_gray }}">{{ hr.label }}</text>
+<g class="wt-hicon" transform="translate({{ hr.icon_x }}, {{ hr.icon_y }})">{{ hr.icon_svg }}</g>
+<text x="{{ hr.cx }}" y="{{ hr.temp_y }}"
+  font-family="{{ htemp_font | font_family(font_family_name) }}"
+  font-size="{{ htemp_font | font_px }}" font-weight="{{ bold }}"
+  text-anchor="middle" fill="{{ hex_black }}">{{ hr.temp }}</text>
+{%- endfor -%}
+{%- endif -%}
+{%- endcall -%}
+{%- endif -%}
+</svg>

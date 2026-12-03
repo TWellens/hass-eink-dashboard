@@ -41,6 +41,7 @@ from .waste_schedule import (
     _build_waste_schedule_context,
 )
 from .weather import _build_weather_context
+from .weather_today import _build_weather_today_context
 from .week_calendar import _build_week_calendar_context
 from .week_strip import _build_week_strip_context
 
@@ -59,6 +60,7 @@ __all__ = [
     "_build_tile_context",
     "_build_waste_schedule_context",
     "_build_weather_context",
+    "_build_weather_today_context",
     "_build_week_calendar_context",
     "_build_week_strip_context",
 ]

@@ -744,6 +744,25 @@ class TestCalendarFetchers:
         assert hass.services.async_call.await_count == 1
         assert "week_events" in states["calendar.home"]["attributes"]
 
+    async def test_forecasts_for_weather_today(self) -> None:
+        # The weather today widget gets the daily and hourly forecast.
+        hass = MagicMock()
+        hass.services.async_call = AsyncMock(
+            return_value={"weather.home": {"forecast": []}}
+        )
+        states = {"weather.home": {"state": "sunny", "attributes": {}}}
+        widgets = [{"type": "weather_today", "entity": "weather.home"}]
+
+        await _fetch_forecasts(hass, widgets, states)
+
+        kinds = sorted(
+            c.args[2]["type"] for c in hass.services.async_call.await_args_list
+        )
+        assert kinds == ["daily", "hourly"]
+        attrs = states["weather.home"]["attributes"]
+        assert "forecast" in attrs
+        assert "forecast_hourly" in attrs
+
     async def test_forecasts_for_week_strip_weather_entity(self) -> None:
         # A week strip's weather_entity gets the daily forecast; its
         # calendar list in "entity" is ignored.

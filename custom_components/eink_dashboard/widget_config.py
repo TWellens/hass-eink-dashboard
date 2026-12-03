@@ -593,6 +593,17 @@ class WeekStripWidget(WidgetBase, total=False):
     """Header text above the strip."""
 
 
+class WeatherTodayWidget(WidgetBase, total=False):
+    """Weather today widget config."""
+
+    entity: str
+    """Weather entity ID."""
+    title: str
+    """Header text; omitted shows "Today · <date>", empty hides it."""
+    show_hourly: bool
+    """Show the strip of coming hours when there is room."""
+
+
 class MeteogramWidget(WidgetBase, total=False):
     """Meteogram widget config."""
 
