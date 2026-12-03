@@ -1492,6 +1492,27 @@ export interface MeteogramWidget extends WidgetBase {
   card_style?: CardStyle;
 }
 
+/**
+ * Week strip widget: one column per day starting today, with the
+ * weekday and day number (today inverted), an optional weather icon
+ * with the daily high, and the day's events. All-day events render
+ * as filled pills; timed events as a marker, time and title.
+ */
+export interface WeekStripWidget extends WidgetBase {
+  type: "week_strip";
+  /**
+   * HA calendar entity IDs. Their order picks each calendar's marker
+   * shape: dot, ring, square, diamond. A single ID is also accepted.
+   */
+  entity?: string | string[];
+  /** Optional weather entity whose daily forecast is shown per day. */
+  weather_entity?: string;
+  /** Number of day columns starting today (1-7). Defaults to 7. */
+  days?: number;
+  /** Optional header text shown above the strip. */
+  title?: string;
+}
+
 export type Widget =
   | FrameWidget
   | SeparatorWidget
@@ -1500,6 +1521,7 @@ export type Widget =
   | WasteScheduleWidget
   | CalendarWidget
   | WeekCalendarWidget
+  | WeekStripWidget
   | TileWidget
   | HeadingWidget
   | EntitiesWidget

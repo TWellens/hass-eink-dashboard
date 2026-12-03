@@ -213,6 +213,20 @@ export const WIDGET_TYPES: Record<string, WidgetTypeMeta> = {
       end_hour: 20,
     },
   },
+  week_strip: {
+    label: "Week strip",
+    description: "Seven days from today with weather and events",
+    icon: "mdi:calendar-range",
+    defaults: {
+      type: "week_strip",
+      x: 24,
+      y: 0,
+      w: 710,
+      h: 220,
+      entity: "",
+      days: 7,
+    },
+  },
   sensor: {
     label: "Sensor",
     description: "Single sensor with optional history sparkline graph",
@@ -1511,6 +1525,44 @@ export const SCHEMAS: Record<
       ],
     },
   ],
+  week_strip: (d) => [
+    identitySection(),
+    {
+      name: "content",
+      type: "expandable",
+      flatten: true,
+      expanded: true,
+      title: "Content",
+      icon: "mdi:calendar-range",
+      schema: [
+        {
+          name: "entity",
+          required: true,
+          selector: { entity: { domain: "calendar", multiple: true } },
+        },
+        {
+          name: "weather_entity",
+          selector: { entity: { domain: "weather" } },
+        },
+        { name: "title", selector: { text: {} } },
+        {
+          name: "days",
+          default: 7,
+          selector: {
+            number: { min: 1, max: 7, mode: "box" },
+          },
+        },
+      ],
+    },
+    {
+      name: "layout_pos",
+      type: "expandable",
+      flatten: true,
+      title: "Layout",
+      icon: "mdi:move-resize",
+      schema: [{ type: "grid", name: "", schema: posXYWH(d) }],
+    },
+  ],
   calendar: (d) => [
     identitySection(),
     {
@@ -2116,6 +2168,8 @@ export const SCHEMAS: Record<
 };
 
 export const HELPERS: Record<string, string> = {
+  weather_entity:
+    "Optional: show the daily forecast icon and high per day.",
   group_by_day:
     "Show a header per day (e.g. \"Tomorrow, Jun 12\") with that "
     + "day's events below; rows then show only the time.",
@@ -2204,6 +2258,8 @@ export const LABELS: Record<string, string> = {
   group_by_day: "Group by day (agenda)",
   show_free_today: "Show free today",
   start_hour: "First hour",
+  weather_entity: "Weather entity",
+  days: "Days",
   end_hour: "Last hour",
   min: "Minimum",
   max: "Maximum",
@@ -2307,6 +2363,7 @@ export function getSummary(widget: Widget): string {
     t === "weather" || t === "tile" || t === "entity"
     || t === "sensor" || t === "calendar" || t === "gauge"
     || t === "meteogram" || t === "week_calendar"
+    || t === "week_strip"
   ) {
     const entity = widget.entity;
     const label = Array.isArray(entity) ? entity.join(", ") : entity;

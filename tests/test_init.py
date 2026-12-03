@@ -34,6 +34,7 @@ from custom_components.eink_dashboard import (
     _enrich_display_precision,
     _enrich_entity_icons,
     _fetch_calendar_events,
+    _fetch_forecasts,
     _fetch_week_calendar_events,
     _frontend_asset_version,
     async_setup,
@@ -732,6 +733,45 @@ class TestCalendarFetchers:
         attrs = states["calendar.home"]["attributes"]
         assert "week_events" in attrs
         assert "events" not in attrs
+
+    async def test_week_fetcher_serves_week_strip(self) -> None:
+        # The week strip reads the same "week_events" window.
+        hass, states = self._hass(), self._states()
+        widgets = [{"type": "week_strip", "entity": ["calendar.home"]}]
+
+        await _fetch_week_calendar_events(hass, widgets, states)
+
+        assert hass.services.async_call.await_count == 1
+        assert "week_events" in states["calendar.home"]["attributes"]
+
+    async def test_forecasts_for_week_strip_weather_entity(self) -> None:
+        # A week strip's weather_entity gets the daily forecast; its
+        # calendar list in "entity" is ignored.
+        hass = MagicMock()
+        forecast = [{"datetime": "2026-12-03", "condition": "sunny"}]
+        hass.services.async_call = AsyncMock(
+            return_value={"weather.home": {"forecast": forecast}}
+        )
+        states = {
+            **self._states(),
+            "weather.home": {"state": "sunny", "attributes": {}},
+        }
+        widgets = [
+            {
+                "type": "week_strip",
+                "entity": ["calendar.home"],
+                "weather_entity": "weather.home",
+            }
+        ]
+
+        await _fetch_forecasts(hass, widgets, states)
+
+        hass.services.async_call.assert_awaited_once()
+        assert hass.services.async_call.await_args.args[2] == {
+            "entity_id": "weather.home",
+            "type": "daily",
+        }
+        assert states["weather.home"]["attributes"]["forecast"] == forecast
 
     @pytest.mark.parametrize(
         ("time_zone", "is_utc"),

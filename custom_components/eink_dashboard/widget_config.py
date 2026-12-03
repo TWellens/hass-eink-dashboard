@@ -577,6 +577,19 @@ class WeekCalendarWidget(WidgetBase, total=False):
     """Hour (1-24) at which the time axis ends."""
 
 
+class WeekStripWidget(WidgetBase, total=False):
+    """Week strip widget config."""
+
+    entity: str | list[str]
+    """Calendar entity ID, or a list of IDs; order picks the marker."""
+    weather_entity: str
+    """Weather entity whose daily forecast is shown per day."""
+    days: int | str
+    """Number of day columns starting today (1-7)."""
+    title: str
+    """Header text above the strip."""
+
+
 class MeteogramWidget(WidgetBase, total=False):
     """Meteogram widget config."""
 

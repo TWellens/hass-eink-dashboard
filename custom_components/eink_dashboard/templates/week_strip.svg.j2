@@ -1,0 +1,83 @@
+{%- from "_macros.svg.j2" import widget_title with context -%}
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="{{ w }}" height="{{ h }}">
+{%- if has_days -%}
+{{ widget_title(title, title_font_sz, fill=hex_gray,
+    weight=title_weight) }}
+{%- for col in columns -%}
+{#- Column separator below the header; half-pixel offset keeps the
+    1 px line on whole pixels. -#}
+{%- if not loop.first -%}
+<line x1="{{ col.x + 0.5 }}" y1="{{ content_y + header_h }}"
+      x2="{{ col.x + 0.5 }}" y2="{{ bottom }}"
+      stroke="{{ line_color }}" stroke-width="1"/>
+{%- endif -%}
+{%- if col.is_today -%}
+<rect x="{{ col.x + 2 }}" y="{{ content_y }}"
+      width="{{ col.w - 4 }}" height="{{ header_h }}"
+      rx="{{ radius }}" fill="{{ hex_black }}"/>
+{%- endif -%}
+<text class="ws-day" x="{{ col.cx }}"
+  y="{{ content_y + (header_h * 0.36) | round(1) }}"
+  font-family="{{ weekday_font | font_family(font_family_name) }}"
+  font-size="{{ weekday_font | font_px }}" font-weight="{{ bold }}"
+  text-anchor="middle"
+  fill="{{ hex_white if col.is_today else hex_gray }}">{{ col.weekday }}</text>
+<text class="ws-num" x="{{ col.cx }}"
+  y="{{ content_y + (header_h * 0.84) | round(1) }}"
+  font-family="{{ num_font | font_family(font_family_name) }}"
+  font-size="{{ num_font | font_px }}" font-weight="{{ bold }}"
+  text-anchor="middle"
+  fill="{{ hex_white if col.is_today else hex_black }}">{{ col.num }}</text>
+{%- if col.wx -%}
+<g class="ws-wx" transform="translate({{ col.wx.icon_x }}, {{ col.wx.icon_y }})">{{ col.wx.icon_svg }}</g>
+<text x="{{ col.wx.temp_x }}" y="{{ col.wx.temp_y }}"
+  font-family="{{ temp_font | font_family(font_family_name) }}"
+  font-size="{{ temp_font | font_px }}" font-weight="{{ bold }}"
+  fill="{{ hex_black }}">{{ col.wx.temp }}</text>
+{%- endif -%}
+{%- for b in col.blocks -%}
+{%- if b.kind == "pill" -%}
+<rect class="ws-pill" x="{{ b.x }}" y="{{ b.y }}"
+      width="{{ b.w }}" height="{{ b.h }}"
+      rx="{{ (b.h / 2) | round(1) }}" fill="{{ hex_black }}"/>
+<text x="{{ col.cx }}" y="{{ b.text_y }}"
+  font-family="{{ ev_font | font_family(font_family_name) }}"
+  font-size="{{ ev_font | font_px }}" font-weight="{{ bold }}"
+  text-anchor="middle" fill="{{ hex_white }}">{{ b.text }}</text>
+{%- else -%}
+{%- if b.marker == "dot" -%}
+<circle class="ws-marker ws-dot" cx="{{ b.mx }}" cy="{{ b.my }}"
+        r="{{ marker_r }}" fill="{{ hex_black }}"/>
+{%- elif b.marker == "ring" -%}
+<circle class="ws-marker ws-ring" cx="{{ b.mx }}" cy="{{ b.my }}"
+        r="{{ (marker_r * 0.8) | round(1) }}" fill="none"
+        stroke="{{ hex_black }}" stroke-width="{{ (marker_r * 0.45) | round(1) }}"/>
+{%- elif b.marker == "square" -%}
+<rect class="ws-marker ws-square" x="{{ b.mx - marker_r }}"
+      y="{{ b.my - marker_r }}" width="{{ marker_r * 2 }}"
+      height="{{ marker_r * 2 }}" fill="{{ hex_black }}"/>
+{%- else -%}
+<path class="ws-marker ws-diamond"
+      d="M{{ b.mx }},{{ b.my - marker_r - 1 }} L{{ b.mx + marker_r + 1 }},{{ b.my }} L{{ b.mx }},{{ b.my + marker_r + 1 }} L{{ b.mx - marker_r - 1 }},{{ b.my }} Z"
+      fill="{{ hex_black }}"/>
+{%- endif -%}
+<text x="{{ b.time_x }}" y="{{ b.time_y }}"
+  font-family="{{ ev_font | font_family(font_family_name) }}"
+  font-size="{{ ev_font | font_px }}" font-weight="{{ bold }}"
+  fill="{{ hex_black }}">{{ b.time }}</text>
+<text x="{{ b.text_x }}" y="{{ b.text_y }}"
+  font-family="{{ ev_font | font_family(font_family_name) }}"
+  font-size="{{ ev_font | font_px }}" font-weight="{{ regular }}"
+  fill="{{ hex_gray }}">{{ b.text }}</text>
+{%- endif -%}
+{%- endfor -%}
+{%- if col.more -%}
+<text x="{{ col.cx }}" y="{{ col.more_y }}"
+  font-family="{{ ev_font | font_family(font_family_name) }}"
+  font-size="{{ ev_font | font_px }}" font-weight="{{ regular }}"
+  text-anchor="middle" fill="{{ hex_gray }}">+{{ col.more }}</text>
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+</svg>

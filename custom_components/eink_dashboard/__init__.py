@@ -521,7 +521,9 @@ async def _fetch_forecasts(
     ``WEATHER`` widgets, written to
     ``states[entity_id]["attributes"]["forecast"]``, and hourly
     forecasts for ``METEOGRAM`` widgets, written to
-    ``states[entity_id]["attributes"]["forecast_hourly"]``. This way
+    ``states[entity_id]["attributes"]["forecast_hourly"]``.
+    ``WEEK_STRIP`` widgets add their ``weather_entity`` to the daily
+    set. This way
     ``render_widget_svg`` sees the same data as the scheduled image
     render path.
 
@@ -533,6 +535,11 @@ async def _fetch_forecasts(
     weather_entities: set[str] = set()
     meteogram_entities: set[str] = set()
     for w in widgets:
+        if w.get("type") == WidgetType.WEEK_STRIP:
+            wx = w.get("weather_entity", "")
+            if isinstance(wx, str) and wx in states:
+                weather_entities.add(wx)
+            continue
         # WidgetType is a StrEnum: wire-format strings compare equal.
         eid = w.get("entity", "")
         # Week calendar widgets store a list of IDs, which is unhashable.
@@ -771,7 +778,7 @@ async def _fetch_week_calendar_events(
     widgets: list[dict[str, Any]],
     states: dict[str, Any],
 ) -> None:
-    """Fetch a full week of events for week-calendar widgets.
+    """Fetch a full week of events for week-calendar and strip widgets.
 
     The week view needs events from the start of the displayed week,
     which depends on the first weekday and so can begin up to six
@@ -791,7 +798,7 @@ async def _fetch_week_calendar_events(
     entity_ids = {
         eid
         for w in widgets
-        if w.get("type") == WidgetType.WEEK_CALENDAR
+        if w.get("type") in (WidgetType.WEEK_CALENDAR, WidgetType.WEEK_STRIP)
         for eid in week_calendar_entity_ids(w)
     }
     if not entity_ids:
